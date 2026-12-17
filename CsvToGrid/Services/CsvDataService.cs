@@ -1,7 +1,7 @@
 using System.Data;
 using System.Globalization;
 using System.IO;
-using System.Text;
+// Temporarily disabled with updated CSV saving: using System.Text;
 using Microsoft.VisualBasic.FileIO;
 using CsvToGrid.Models;
 
@@ -51,31 +51,32 @@ public sealed class CsvDataService
         return string.Equals(leftText.Trim(), rightText.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
-    public void SaveTargetData(DataTable table, string filePath)
-    {
-        using StreamWriter writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
-        List<string> headers = new List<string>();
-        foreach (DataColumn column in table.Columns)
-        {
-            headers.Add(column.ColumnName);
-        }
-
-        WriteRecord(writer, headers);
-
-        foreach (DataRow row in table.Rows)
-        {
-            List<string> values = new List<string>();
-            foreach (object? value in row.ItemArray)
-            {
-                string? text = Convert.ToString(value, CultureInfo.InvariantCulture);
-                if (text == null)
-                    text = string.Empty;
-
-                values.Add(text);
-            }
-            WriteRecord(writer, values);
-        }
-    }
+    // Temporarily disabled with updated CSV saving:
+    // public void SaveTargetData(DataTable table, string filePath)
+    // {
+    //     using StreamWriter writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+    //     List<string> headers = new List<string>();
+    //     foreach (DataColumn column in table.Columns)
+    //     {
+    //         headers.Add(column.ColumnName);
+    //     }
+    //
+    //     WriteRecord(writer, headers);
+    //
+    //     foreach (DataRow row in table.Rows)
+    //     {
+    //         List<string> values = new List<string>();
+    //         foreach (object? value in row.ItemArray)
+    //         {
+    //             string? text = Convert.ToString(value, CultureInfo.InvariantCulture);
+    //             if (text == null)
+    //                 text = string.Empty;
+    //
+    //             values.Add(text);
+    //         }
+    //         WriteRecord(writer, values);
+    //     }
+    // }
 
     public string? FindDataFile(string folderPath, string baseName, bool includePluralName = false)
     {
@@ -163,23 +164,24 @@ public sealed class CsvDataService
         table.Rows.Add(row);
     }
 
-    private static void WriteRecord(TextWriter writer, IEnumerable<string> fields)
-    {
-        List<string> escapedFields = new List<string>();
-        foreach (string field in fields)
-        {
-            escapedFields.Add(EscapeField(field));
-        }
-
-        writer.WriteLine(string.Join(",", escapedFields));
-    }
-
-    private static string EscapeField(string value)
-    {
-        bool needsQuotes = value.Contains(',') || value.Contains('"') || value.Contains('\r') || value.Contains('\n');
-        if (!needsQuotes)
-            return value;
-
-        return $"\"{value.Replace("\"", "\"\"")}\"";
-    }
+    // Temporarily disabled with updated CSV saving:
+    // private static void WriteRecord(TextWriter writer, IEnumerable<string> fields)
+    // {
+    //     List<string> escapedFields = new List<string>();
+    //     foreach (string field in fields)
+    //     {
+    //         escapedFields.Add(EscapeField(field));
+    //     }
+    //
+    //     writer.WriteLine(string.Join(",", escapedFields));
+    // }
+    //
+    // private static string EscapeField(string value)
+    // {
+    //     bool needsQuotes = value.Contains(',') || value.Contains('"') || value.Contains('\r') || value.Contains('\n');
+    //     if (!needsQuotes)
+    //         return value;
+    //
+    //     return $"\"{value.Replace("\"", "\"\"")}\"";
+    // }
 }

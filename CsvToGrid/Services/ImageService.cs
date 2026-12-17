@@ -48,15 +48,16 @@ public sealed class ImageService
         return matchingImages;
     }
 
-    public bool MatchesShotNumber(string imageName, DataRow row)
-    {
-        DataColumn? shotColumn = CsvDataService.FindColumn(row.Table, "Shot Number");
-        if (shotColumn == null)
-            return false;
-
-        string shotToken = CreateShotToken(CsvDataService.Text(row[shotColumn]));
-        return ContainsShotToken(imageName, shotToken);
-    }
+    // Temporarily disabled with CSV row matching in the image viewer:
+    // public bool MatchesShotNumber(string imageName, DataRow row)
+    // {
+    //     DataColumn? shotColumn = CsvDataService.FindColumn(row.Table, "Shot Number");
+    //     if (shotColumn == null)
+    //         return false;
+    //
+    //     string shotToken = CreateShotToken(CsvDataService.Text(row[shotColumn]));
+    //     return ContainsShotToken(imageName, shotToken);
+    // }
 
     private static string CreateShotToken(string shotNumber)
     {

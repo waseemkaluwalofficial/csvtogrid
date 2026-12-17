@@ -1,5 +1,5 @@
-using System.Data;
-using System.Globalization;
+﻿using System.Data;
+// Temporarily disabled with coordinate editing: using System.Globalization;
 using System.IO;
 using System.Windows;
 using CsvToGrid.Models;
@@ -10,15 +10,17 @@ namespace CsvToGrid.ViewModels;
 public sealed class TargetDataViewModel : ViewModelBase
 {
     private readonly CsvDataService _csvService;
-    private readonly ImageService _imageService;
+    // Temporarily disabled with image viewer CSV lookup:
+    // private readonly ImageService _imageService;
     private DataView? _csvData;
     private DataRowView? _selectedRow;
     private string _filterText = string.Empty;
 
-    public TargetDataViewModel(CsvDataService csvService, ImageService imageService)
+    public TargetDataViewModel(CsvDataService csvService)
     {
         _csvService = csvService;
-        _imageService = imageService;
+        // Temporarily disabled with image viewer CSV lookup:
+        // _imageService = imageService;
     }
 
     public DataView? CsvData
@@ -40,11 +42,12 @@ public sealed class TargetDataViewModel : ViewModelBase
                 FilterRows();
         }
     }
-    public string? SourceCsvPath { get; private set; }
+    // Temporarily disabled with updated CSV saving:
+    // public string? SourceCsvPath { get; private set; }
     public void Load(string folder)
     {
         string path = Path.Combine(folder, "TargetData.csv");
-        SourceCsvPath = path;
+        // Temporarily disabled with updated CSV saving: SourceCsvPath = path;
         SelectedRow = null;
         CsvData = null;
 
@@ -148,56 +151,57 @@ public sealed class TargetDataViewModel : ViewModelBase
         SelectedRow = null;
     }
 
-    public bool ImageMatches(string imageName, DataRow row)
-    {
-        return _imageService.MatchesShotNumber(imageName, row);
-    }
-
-    public bool TryUpdateCoordinates(DataRow row, double x, double y,
-        out CoordinateEditSnapshot? snapshot, out string error)
-    {
-        DataColumn? xColumn = CsvDataService.FindColumn(row.Table, "X Camera");
-        DataColumn? yColumn = CsvDataService.FindColumn(row.Table, "Y Camera");
-        if (xColumn == null || yColumn == null)
-        {
-            snapshot = null;
-            error = "The CSV must contain X Camera and Y Camera columns.";
-            return false;
-        }
-
-        snapshot = new CoordinateEditSnapshot(row, row[xColumn], row[yColumn]);
-        row[xColumn] = x.ToString("0.##", CultureInfo.InvariantCulture);
-        row[yColumn] = y.ToString("0.##", CultureInfo.InvariantCulture);
-        error = string.Empty;
-        return true;
-    }
-
-    public void RestoreCoordinates(CoordinateEditSnapshot snapshot)
-    {
-        DataColumn? x = CsvDataService.FindColumn(snapshot.Row.Table, "X Camera");
-        DataColumn? y = CsvDataService.FindColumn(snapshot.Row.Table, "Y Camera");
-        if (x != null)
-        {
-            snapshot.Row[x] = snapshot.PreviousX;
-        }
-
-        if (y != null)
-        {
-            snapshot.Row[y] = snapshot.PreviousY;
-        }
-    }
-
-    public string SaveUpdatedCsv(string outputPath)
-    {
-        if (CsvData == null || CsvData.Table == null)
-        {
-            throw new InvalidOperationException("Load TargetData.csv before saving.");
-        }
-
-        _csvService.SaveTargetData(CsvData.Table, outputPath);
-        return outputPath;
-    }
-
+    // Temporarily disabled: viewer CSV lookup, coordinate editing, undo, and updated CSV saving.
+    // public bool ImageMatches(string imageName, DataRow row)
+    // {
+        // return _imageService.MatchesShotNumber(imageName, row);
+    // }
+    //
+    // public bool TryUpdateCoordinates(DataRow row, double x, double y,
+        // out CoordinateEditSnapshot? snapshot, out string error)
+    // {
+        // DataColumn? xColumn = CsvDataService.FindColumn(row.Table, "X Camera");
+        // DataColumn? yColumn = CsvDataService.FindColumn(row.Table, "Y Camera");
+        // if (xColumn == null || yColumn == null)
+        // {
+            // snapshot = null;
+            // error = "The CSV must contain X Camera and Y Camera columns.";
+            // return false;
+        // }
+    //
+        // snapshot = new CoordinateEditSnapshot(row, row[xColumn], row[yColumn]);
+        // row[xColumn] = x.ToString("0.##", CultureInfo.InvariantCulture);
+        // row[yColumn] = y.ToString("0.##", CultureInfo.InvariantCulture);
+        // error = string.Empty;
+        // return true;
+    // }
+    //
+    // public void RestoreCoordinates(CoordinateEditSnapshot snapshot)
+    // {
+        // DataColumn? x = CsvDataService.FindColumn(snapshot.Row.Table, "X Camera");
+        // DataColumn? y = CsvDataService.FindColumn(snapshot.Row.Table, "Y Camera");
+        // if (x != null)
+        // {
+            // snapshot.Row[x] = snapshot.PreviousX;
+        // }
+    //
+        // if (y != null)
+        // {
+            // snapshot.Row[y] = snapshot.PreviousY;
+        // }
+    // }
+    //
+    // public string SaveUpdatedCsv(string outputPath)
+    // {
+        // if (CsvData == null || CsvData.Table == null)
+        // {
+            // throw new InvalidOperationException("Load TargetData.csv before saving.");
+        // }
+    //
+        // _csvService.SaveTargetData(CsvData.Table, outputPath);
+        // return outputPath;
+    // }
+    //
     private void FilterRows()
     {
         if (CsvData == null || CsvData.Table == null)

@@ -16,7 +16,9 @@ public sealed class MainViewModel
 
     public MainViewModel()
     {
-        TargetData = new TargetDataViewModel(_csvService, _imageService);
+        TargetData = new TargetDataViewModel(_csvService);
+        // Temporarily disabled with coordinate ID lookup in the image viewer:
+        // TargetData = new TargetDataViewModel(_csvService, _imageService);
         Targets = new TargetsViewModel(_csvService);
         Results = new ResultsViewModel(_csvService);
         Images = new ImageViewModel(_imageService);
