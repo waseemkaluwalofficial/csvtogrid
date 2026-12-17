@@ -74,7 +74,6 @@
                 <DataGrid Grid.Row="2"
                         ItemsSource="{Binding TargetData.CsvData}"
                         SelectedItem="{Binding TargetData.SelectedRow, Mode=TwoWay}"
-                        PreviewMouseLeftButtonUp="TargetDataGrid_PreviewMouseLeftButtonUp"
                         Sorting="TargetDataGrid_Sorting"
                         AutoGenerateColumns="False"
                         SelectionMode="Single"
