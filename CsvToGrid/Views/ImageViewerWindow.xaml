@@ -1,0 +1,64 @@
+<Window x:Class="CsvToGrid.Views.ImageViewerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Image Viewer"
+        WindowStyle="SingleBorderWindow"
+        WindowState="Maximized"
+        ResizeMode="CanResize"
+        Background="#202020"
+        KeyDown="Window_KeyDown">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Background="#303030" LastChildFill="True">
+            <Button DockPanel.Dock="Right" Content="Save" Click="Save_Click" Padding="14,8" Margin="4" />
+            <Button DockPanel.Dock="Right" Content="Undo" Click="Undo_Click" Padding="14,8" Margin="4" />
+            <Button DockPanel.Dock="Right" Content="Reset" Click="Reset_Click" Padding="14,8" Margin="4" />
+            <Button DockPanel.Dock="Right" Content="Zoom Out" Command="{Binding ZoomOutCommand}" Padding="14,8" Margin="4" />
+            <Button DockPanel.Dock="Right" Content="Zoom In" Command="{Binding ZoomInCommand}" Padding="14,8" Margin="4" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding ZoomLabel}" Foreground="White" VerticalAlignment="Center" Margin="10,0" />
+            <Slider DockPanel.Dock="Right" Minimum="1" Maximum="8" Value="{Binding Zoom, UpdateSourceTrigger=PropertyChanged}"
+                    Width="150" VerticalAlignment="Center" Margin="6,0" />
+            <Button DockPanel.Dock="Left" Content="Pan" Command="{Binding SelectPanToolCommand}" Padding="14,8" Margin="4" />
+            <Button DockPanel.Dock="Left" Content="Point" Command="{Binding SelectPointToolCommand}" Padding="14,8" Margin="4" />
+            <TextBlock Text="{Binding ToolStatus}" Foreground="White" VerticalAlignment="Center" Margin="12,0" />
+            <TextBlock Text="{Binding PointSummary}" Foreground="White" VerticalAlignment="Center" Margin="12,0" />
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <ScrollViewer x:Name="ImageScrollViewer"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalContentAlignment="Center"
+                          VerticalContentAlignment="Center"
+                          Background="#202020"
+                          ScrollChanged="ViewportChanged"
+                          SizeChanged="ViewportChanged">
+                <Canvas x:Name="DrawingCanvas" Background="Transparent"
+                        MouseLeftButtonDown="DrawingCanvas_MouseLeftButtonDown"
+                        MouseMove="DrawingCanvas_MouseMove"
+                        MouseLeftButtonUp="DrawingCanvas_MouseLeftButtonUp">
+                    <Image x:Name="ViewerImage" IsHitTestVisible="False" Stretch="Fill" />
+                    <Canvas x:Name="PointMarkerCanvas" IsHitTestVisible="False" />
+                </Canvas>
+            </ScrollViewer>
+
+            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
+                    Padding="5" Background="#E6303030" BorderBrush="#FFAAAAAA" BorderThickness="1"
+                    ClipToBounds="True">
+                <Canvas x:Name="MinimapCanvas" Background="#303030"
+                        MouseLeftButtonDown="MinimapCanvas_MouseLeftButtonDown"
+                        MouseMove="MinimapCanvas_MouseMove"
+                        MouseLeftButtonUp="MinimapCanvas_MouseLeftButtonUp">
+                    <Image x:Name="MinimapImage" IsHitTestVisible="False" Stretch="Fill" />
+                    <Rectangle x:Name="MinimapViewport" IsHitTestVisible="False"
+                               Stroke="#FFFFD54F" StrokeThickness="4" Fill="#44FFD54F" />
+                </Canvas>
+            </Border>
+
+        </Grid>
+    </Grid>
+</Window>
