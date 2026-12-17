@@ -15,7 +15,25 @@ public partial class TargetDataView : UserControl
         InitializeComponent();
     }
 
-    
+    private void TargetDataGrid_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        MainViewModel? viewModel = DataContext as MainViewModel;
+        DependencyObject? element = e.OriginalSource as DependencyObject;
+        if (viewModel == null)
+            return;
+
+        while (element != null)
+        {
+            if (element is DataGridRow clickedRow && clickedRow.Item is DataRowView row)
+            {
+                viewModel.LoadImagesForRow(row.Row);
+                return;
+            }
+
+            element = VisualTreeHelper.GetParent(element);
+        }
+    }
+
     private void TargetDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
     {
         DataGrid? grid = sender as DataGrid;
