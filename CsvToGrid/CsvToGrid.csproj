@@ -10,8 +10,6 @@
 
   <ItemGroup>
     <Content Include="Images\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="SkiaSharp" Version="2.88.9" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="2.88.9" />
   </ItemGroup>
 
 </Project>

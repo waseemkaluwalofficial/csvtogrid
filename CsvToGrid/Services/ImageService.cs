@@ -2,18 +2,16 @@ using System.IO;
 using System.Data;
 using System.Globalization;
 using System.Windows.Media.Imaging;
-using SkiaSharp;
 
 namespace CsvToGrid.Services;
 
 public sealed class ImageService
 {
-    private const int ConvertedImageQuality = 100;
     private const int ShotNumberDigits = 3;
 
     private static readonly string[] ShotImageExtensions =
     {
-        ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp"
+        ".bmp", ".jpg", ".jpeg", ".png"
     };
 
     public List<string> FindRowImages(string folderPath, DataRow row)
@@ -105,33 +103,6 @@ public sealed class ImageService
 
     private static BitmapImage? LoadImage(string imagePath)
     {
-        if (Path.GetExtension(imagePath).Equals(".webp", StringComparison.OrdinalIgnoreCase))
-        {
-            using (SKBitmap bitmap = SKBitmap.Decode(imagePath))
-            {
-                if (bitmap == null)
-                    return null;
-
-                using (SKImage skImage = SKImage.FromBitmap(bitmap))
-                using (SKData pngData = skImage.Encode(SKEncodedImageFormat.Png, ConvertedImageQuality))
-                {
-                    if (pngData == null)
-                        return null;
-
-                    using (MemoryStream stream = new MemoryStream(pngData.ToArray()))
-                    {
-                        BitmapImage convertedImage = new BitmapImage();
-                        convertedImage.BeginInit();
-                        convertedImage.StreamSource = stream;
-                        convertedImage.CacheOption = BitmapCacheOption.OnLoad;
-                        convertedImage.EndInit();
-                        convertedImage.Freeze();
-                        return convertedImage;
-                    }
-                }
-            }
-        }
-
         BitmapImage image = new BitmapImage();
         image.BeginInit();
         image.UriSource = new Uri(imagePath);
