@@ -1,9 +1,45 @@
 using System.Globalization;
+using System.ComponentModel;
+using System.Data;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Input;
 using CsvToGrid.Commands;
-using CsvToGrid.Models;
 
-namespace CsvToGrid.ViewModels;
+namespace CsvToGrid
+{
+
+// Shared by the application's view models to notify WPF when a bound value changes.
+public abstract class ViewModelBase : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected bool SetProperty<T>(ref T field, T value, string propertyName)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
+
+        field = value;
+        OnPropertyChanged(propertyName);
+        return true;
+    }
+
+    protected void OnPropertyChanged(string propertyName)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+}
+
+public enum AnnotationTool
+{
+    None,
+    Point,
+    Pan
+}
 
 public sealed class ImageViewerViewModel : ViewModelBase
 {
@@ -11,6 +47,8 @@ public sealed class ImageViewerViewModel : ViewModelBase
     private const double MaximumZoom = 8;
     private const double ZoomStep = 1.25;
     private const double ZoomChangeTolerance = 0.0001;
+    public const double ImageDpi = 96;
+    private const double MotorToleranceMm = 0.5;
 
     private AnnotationTool _activeTool = AnnotationTool.Pan;
     private double _zoom = 1;
@@ -140,4 +178,243 @@ public sealed class ImageViewerViewModel : ViewModelBase
         _coordinatePreviewY = null;
         OnPropertyChanged(nameof(PointSummary));
     }
+
+    public static DataColumn? FindColumn(DataTable table, string columnName)
+    {
+        foreach (DataColumn column in table.Columns)
+        {
+            if (string.Equals(column.ColumnName.Trim(), columnName.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+                return column;
+        }
+
+        return null;
+    }
+
+    public static string Text(object? value)
+    {
+        string? text = Convert.ToString(value, CultureInfo.InvariantCulture);
+        if (text == null)
+            return string.Empty;
+
+        return text.Trim();
+    }
+
+    public bool ConvertMotorValuesToMillimeters(DataTable table, out string error)
+    {
+        DataColumn? motorXColumn = FindMotorColumn(table, "X");
+        DataColumn? motorYColumn = FindMotorColumn(table, "Y");
+        if (motorXColumn == null || motorYColumn == null)
+        {
+            error = "TargetData.csv must contain X Motor and Y Motor columns.";
+            return false;
+        }
+
+        bool motorXAlreadyMillimeters = IsMillimeterColumn(motorXColumn);
+        bool motorYAlreadyMillimeters = IsMillimeterColumn(motorYColumn);
+        foreach (DataRow row in table.Rows)
+        {
+            string motorXText = Text(row[motorXColumn]);
+            string motorYText = Text(row[motorYColumn]);
+            bool hasMotorX = string.IsNullOrWhiteSpace(motorXText) ||
+                double.TryParse(motorXText, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+            bool hasMotorY = string.IsNullOrWhiteSpace(motorYText) ||
+                double.TryParse(motorYText, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+
+            if (!hasMotorX || !hasMotorY)
+            {
+                error = "Motor X/Y values must be numeric pixels or empty before conversion.";
+                return false;
+            }
+        }
+
+        foreach (DataRow row in table.Rows)
+        {
+            string motorXText = Text(row[motorXColumn]);
+            string motorYText = Text(row[motorYColumn]);
+            if (!motorXAlreadyMillimeters && !string.IsNullOrWhiteSpace(motorXText) &&
+                double.TryParse(motorXText, NumberStyles.Float, CultureInfo.InvariantCulture, out double motorX))
+                row[motorXColumn] = PixelToMillimeters(motorX).ToString("0.#########", CultureInfo.InvariantCulture);
+
+            if (!motorYAlreadyMillimeters && !string.IsNullOrWhiteSpace(motorYText) &&
+                double.TryParse(motorYText, NumberStyles.Float, CultureInfo.InvariantCulture, out double motorY))
+                row[motorYColumn] = PixelToMillimeters(motorY).ToString("0.#########", CultureInfo.InvariantCulture);
+        }
+
+        if (!motorXAlreadyMillimeters)
+            motorXColumn.ColumnName = "X Motor (mm)";
+        if (!motorYAlreadyMillimeters)
+            motorYColumn.ColumnName = "Y Motor (mm)";
+
+        error = string.Empty;
+        return true;
+    }
+
+    public bool CheckMotorPosition(DataRow selectedRow, double cameraX, double cameraY, out string error)
+    {
+        DataColumn? motorXColumn = FindMotorColumn(selectedRow.Table, "X");
+        DataColumn? motorYColumn = FindMotorColumn(selectedRow.Table, "Y");
+        if (motorXColumn == null || motorYColumn == null)
+        {
+            error = "TargetData.csv must contain X Motor and Y Motor columns.";
+            return false;
+        }
+
+        bool hasMotorX = double.TryParse(Text(selectedRow[motorXColumn]), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out double motorX);
+        bool hasMotorY = double.TryParse(Text(selectedRow[motorYColumn]), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out double motorY);
+        if (!hasMotorX || !hasMotorY)
+        {
+            error = "The selected row must contain numeric X Motor and Y Motor values in mm.";
+            return false;
+        }
+
+        double expectedMotorX = PixelToMillimeters(cameraX);
+        double expectedMotorY = PixelToMillimeters(cameraY);
+        double xDifference = Math.Abs(expectedMotorX - motorX);
+        double yDifference = Math.Abs(expectedMotorY - motorY);
+
+        if (xDifference > MotorToleranceMm || yDifference > MotorToleranceMm)
+        {
+            error = $"Clicked position does not match the row's motor position within {MotorToleranceMm:0.0} mm. " +
+                $"Expected X/Y: {expectedMotorX:0.###}, {expectedMotorY:0.###} mm. " +
+                $"CSV X/Y: {motorX:0.###}, {motorY:0.###} mm.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    private static DataColumn? FindMotorColumn(DataTable table, string axis)
+    {
+        DataColumn? millimeterColumn = FindColumn(table, axis + " Motor (mm)");
+        if (millimeterColumn != null)
+            return millimeterColumn;
+
+        return FindColumn(table, axis + " Motor");
+    }
+
+    private static bool IsMillimeterColumn(DataColumn column)
+    {
+        return string.Equals(column.ColumnName.Trim(), "X Motor (mm)", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(column.ColumnName.Trim(), "Y Motor (mm)", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static double PixelToMillimeters(double pixels)
+    {
+        return pixels * 25.4 / ImageDpi;
+    }
+
+    public void SaveCsvCopy(DataTable table, string filePath)
+    {
+        using StreamWriter writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+        List<string> headers = new List<string>();
+
+        foreach (DataColumn column in table.Columns)
+            headers.Add(column.ColumnName);
+
+        WriteCsvRecord(writer, headers);
+
+        foreach (DataRow row in table.Rows)
+        {
+            List<string> values = new List<string>();
+            foreach (object? value in row.ItemArray)
+            {
+                string text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+                values.Add(text);
+            }
+
+            WriteCsvRecord(writer, values);
+        }
+    }
+
+    private static void WriteCsvRecord(TextWriter writer, List<string> fields)
+    {
+        List<string> escapedFields = new List<string>();
+        foreach (string field in fields)
+            escapedFields.Add(EscapeCsvField(field));
+
+        writer.WriteLine(string.Join(",", escapedFields));
+    }
+
+    private static string EscapeCsvField(string value)
+    {
+        bool needsQuotes = value.Contains(',') || value.Contains('"') ||
+            value.Contains('\r') || value.Contains('\n');
+        if (!needsQuotes)
+            return value;
+
+        return $"\"{value.Replace("\"", "\"\"")}\"";
+    }
+}
+
+public sealed class CoordinateEditSnapshot
+{
+    public CoordinateEditSnapshot(DataRow row, object previousX, object previousY)
+    {
+        Row = row;
+        PreviousX = previousX;
+        PreviousY = previousY;
+    }
+
+    public DataRow Row { get; }
+    public object PreviousX { get; }
+    public object PreviousY { get; }
+}
+
+public sealed class ImageSaveService
+{
+    public void SaveAnnotatedImage(BitmapSource sourceImage, Canvas markerCanvas, string filePath)
+    {
+        int imageWidth = sourceImage.PixelWidth;
+        int imageHeight = sourceImage.PixelHeight;
+        if (imageWidth <= 0 || imageHeight <= 0)
+            throw new InvalidOperationException("The image has no size.");
+
+        Transform originalTransform = markerCanvas.LayoutTransform;
+        try
+        {
+            markerCanvas.LayoutTransform = Transform.Identity;
+            markerCanvas.Measure(new Size(imageWidth, imageHeight));
+            markerCanvas.Arrange(new Rect(0, 0, imageWidth, imageHeight));
+            markerCanvas.UpdateLayout();
+
+            RenderTargetBitmap markerImage = new RenderTargetBitmap(
+                imageWidth, imageHeight, ImageViewerViewModel.ImageDpi,
+                ImageViewerViewModel.ImageDpi, PixelFormats.Pbgra32);
+            markerImage.Render(markerCanvas);
+
+            DrawingVisual fullImageVisual = new DrawingVisual();
+            using (DrawingContext drawingContext = fullImageVisual.RenderOpen())
+            {
+                drawingContext.DrawImage(sourceImage, new Rect(0, 0, imageWidth, imageHeight));
+                drawingContext.DrawImage(markerImage, new Rect(0, 0, imageWidth, imageHeight));
+            }
+
+            RenderTargetBitmap fullImage = new RenderTargetBitmap(
+                imageWidth, imageHeight, ImageViewerViewModel.ImageDpi,
+                ImageViewerViewModel.ImageDpi, PixelFormats.Pbgra32);
+            fullImage.Render(fullImageVisual);
+            SavePng(fullImage, filePath);
+        }
+        finally
+        {
+            markerCanvas.LayoutTransform = originalTransform;
+            markerCanvas.UpdateLayout();
+        }
+    }
+
+    private static void SavePng(BitmapSource bitmap, string filePath)
+    {
+        PngBitmapEncoder encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+        using (FileStream stream = File.Create(filePath))
+        {
+            encoder.Save(stream);
+        }
+    }
+}
 }

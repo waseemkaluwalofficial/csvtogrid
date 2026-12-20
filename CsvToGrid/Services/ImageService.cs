@@ -48,17 +48,6 @@ public sealed class ImageService
         return matchingImages;
     }
 
-    // Temporarily disabled with CSV row matching in the image viewer:
-    // public bool MatchesShotNumber(string imageName, DataRow row)
-    // {
-    //     DataColumn? shotColumn = CsvDataService.FindColumn(row.Table, "Shot Number");
-    //     if (shotColumn == null)
-    //         return false;
-    //
-    //     string shotToken = CreateShotToken(CsvDataService.Text(row[shotColumn]));
-    //     return ContainsShotToken(imageName, shotToken);
-    // }
-
     private static string CreateShotToken(string shotNumber)
     {
         if (string.IsNullOrWhiteSpace(shotNumber))
@@ -102,7 +91,7 @@ public sealed class ImageService
         return false;
     }
 
-    private static BitmapImage? LoadImage(string imagePath)
+    private static BitmapImage LoadImage(string imagePath)
     {
         BitmapImage image = new BitmapImage();
         image.BeginInit();
@@ -117,12 +106,8 @@ public sealed class ImageService
     {
         try
         {
-            BitmapImage? image = LoadImage(imagePath);
-            if (image == null)
-                errorMessage = "The image file could not be decoded.";
-            else
-                errorMessage = string.Empty;
-
+            BitmapImage image = LoadImage(imagePath);
+            errorMessage = string.Empty;
             return image;
         }
         catch (Exception exception)

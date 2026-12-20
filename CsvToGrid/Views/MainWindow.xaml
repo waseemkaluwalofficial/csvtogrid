@@ -1,23 +1,154 @@
 <Window x:Class="CsvToGrid.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:views="clr-namespace:CsvToGrid.Views"
         Title="CSV Viewer"
         Height="800"
         Width="1200">
     <Grid Margin="10">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="2*"/>
-            <ColumnDefinition Width="3*"/>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="3*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="3*"/>
-            <RowDefinition Height="2*"/>
+            <RowDefinition Height="3*" />
+            <RowDefinition Height="2*" />
         </Grid.RowDefinitions>
 
-        <views:TargetDataView Grid.Row="0" Grid.Column="0"/>
-        <views:ImageView Grid.Row="0" Grid.Column="1"/>
-        <views:TargetsView Grid.Row="1" Grid.Column="0"/>
-        <views:ResultsView Grid.Row="1" Grid.Column="1"/>
+        <Border Grid.Row="0" Grid.Column="0" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="5">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="Select Folder" Command="{Binding LoadTargetDataCommand}"
+                            Width="100" Height="30" Margin="0,0,15,0"
+                            ToolTip="Load TargetData.csv from a selected folder" />
+                    <TextBlock Text="Variety:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                    <TextBox Width="120" Height="30" Padding="5" VerticalContentAlignment="Center"
+                             Margin="0,0,15,0"
+                             Text="{Binding TargetData.CsvData[0][Variety], UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Search Variety" />
+                    <TextBlock Text="Work ID:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                    <TextBox Width="100" Height="30" Padding="5" VerticalContentAlignment="Center"
+                             Text="{Binding TargetData.CsvData[0][Work ID Upper], UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Search Work ID" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="200,0,5,0" />
+                    <TextBox Width="100" Height="30" Padding="5" VerticalContentAlignment="Center"
+                             Margin="20,0,15,0"
+                             Text="{Binding TargetData.FilterText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Filter CSV 1" />
+                </StackPanel>
+
+                <DataGrid Grid.Row="2" ItemsSource="{Binding TargetData.CsvData}"
+                          SelectedItem="{Binding TargetData.SelectedRow, Mode=TwoWay}"
+                          PreviewMouseLeftButtonUp="TargetDataGrid_PreviewMouseLeftButtonUp"
+                          Sorting="TargetDataGrid_Sorting" AutoGenerateColumns="False"
+                          SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="True"
+                          CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Shot Number" SortMemberPath="Shot Number" Binding="{Binding [Shot Number]}" />
+                        <DataGridTextColumn Header="Coordinate ID" SortMemberPath="Coordinate ID" Binding="{Binding [Coordinate ID]}" />
+                        <DataGridTextColumn Header="X Camera" SortMemberPath="X Camera" Binding="{Binding [X Camera]}" />
+                        <DataGridTextColumn Header="Y Camera" SortMemberPath="Y Camera" Binding="{Binding [Y Camera]}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="0" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="10">
+            <Grid>
+                <Grid.Resources>
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                </Grid.Resources>
+                <Image Source="{Binding Images.SelectedImage}" MouseLeftButtonDown="OpenImageViewer"
+                       Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                       Visibility="{Binding Images.HasSingleShotImage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ItemsControl ItemsSource="{Binding Images.SelectedShotImages}"
+                              Visibility="{Binding Images.HasMultipleShotImages, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Image Source="{Binding Bitmap}" MouseLeftButtonDown="OpenImageViewer"
+                                   Margin="8" Stretch="Uniform" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="0" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="5">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <RadioButton Content="Target 1" GroupName="TargetSelection" Tag="Target 1"
+                                 IsChecked="True" Checked="TargetRadioButton_Checked" Margin="0,0,12,0" />
+                    <RadioButton Content="Target 2" GroupName="TargetSelection" Tag="Target 2"
+                                 Checked="TargetRadioButton_Checked" Margin="0,0,8,0" />
+                    <Button Content="Select All" Command="{Binding Targets.SelectAllCommand}"
+                            Padding="8,5" Margin="4,0,0,0" />
+                    <Button Content="Deselect All" Command="{Binding Targets.DeselectAllCommand}" Padding="8,5" />
+                </StackPanel>
+
+                <DataGrid Grid.Row="1" ItemsSource="{Binding Targets.TargetChoices}"
+                          AutoGenerateColumns="False" CanUserAddRows="False"
+                          SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Select" Width="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              Checked="GChecked" Unchecked="GUnchecked"
+                                              HorizontalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="InspectionTarget" Binding="{Binding InspectionTarget}"
+                                            IsReadOnly="True" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Results" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,15,0" />
+                    <Label Content="{Binding Results.ResultsLabel}" VerticalAlignment="Center"
+                           FontWeight="Bold" Margin="0,0,12,0" />
+                    <Button Content="Calculate" Padding="15,5" />
+                </StackPanel>
+                <DataGrid Grid.Row="1" ItemsSource="{Binding Results.CsvData}"
+                          AutoGenerateColumns="False" CanUserAddRows="False"
+                          SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Variety" Binding="{Binding [varity]}" />
+                        <DataGridTextColumn Header="WID_U" Binding="{Binding [WID_U]}" />
+                        <DataGridTextColumn Header="WKId_L" Binding="{Binding [WKId_L]}" />
+                        <DataGridTextColumn Header="Specific No" Binding="{Binding [Specific No]}" />
+                        <DataGridTextColumn Header="InspectionTarget" Binding="{Binding [InspectionTarget]}" />
+                        <DataGridTextColumn Header="Logic" Binding="{Binding [Logic]}" />
+                        <DataGridTextColumn Header="Result" Binding="{Binding [Result]}" />
+                        <DataGridTextColumn Header="Standard" Binding="{Binding [Standard]}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

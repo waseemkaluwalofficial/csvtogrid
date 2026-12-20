@@ -5,8 +5,7 @@
         WindowStyle="SingleBorderWindow"
         WindowState="Maximized"
         ResizeMode="CanResize"
-        Background="#202020"
-        KeyDown="Window_KeyDown">
+        Background="#202020">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -14,8 +13,7 @@
         </Grid.RowDefinitions>
 
         <DockPanel Grid.Row="0" Background="#303030" LastChildFill="True">
-            <Button DockPanel.Dock="Right" Content="Save" Click="Save_Click" Padding="14,8" Margin="4"
-                    IsEnabled="False" ToolTip="Saving is temporarily disabled" />
+            <Button DockPanel.Dock="Right" Content="Save" Click="Save_Click" Padding="14,8" Margin="4" />
             <Button DockPanel.Dock="Right" Content="Undo" Click="Undo_Click" Padding="14,8" Margin="4" />
             <Button DockPanel.Dock="Right" Content="Reset" Click="Reset_Click" Padding="14,8" Margin="4" />
             <Button DockPanel.Dock="Right" Content="Zoom Out" Command="{Binding ZoomOutCommand}" Padding="14,8" Margin="4" />

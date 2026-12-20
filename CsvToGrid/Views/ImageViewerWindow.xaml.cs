@@ -1,4 +1,4 @@
-﻿// Temporarily disabled with file saving: using System.IO;
+using System.IO;
 using System.ComponentModel;
 using System.Data;
 using System.Windows;
@@ -8,11 +8,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using CsvToGrid.Models;
-// Temporarily disabled with CSV and image saving: using CsvToGrid.Services;
-using CsvToGrid.ViewModels;
-// Temporarily disabled with CSV and image saving: using Microsoft.Win32;
-// Temporarily disabled with CSV and image saving: using IOPath = System.IO.Path;
+using CsvToGrid;
+using Microsoft.Win32;
+using IOPath = System.IO.Path;
 
 namespace CsvToGrid.Views;
 
@@ -23,15 +21,14 @@ public partial class ImageViewerWindow : Window
     private const double ImageFitMargin = 24;
     private const double ZoomChangeTolerance = 0.0001;
     private readonly ImageViewerViewModel _viewModel;
-    // Temporarily disabled: CSV row lookup for coordinate IDs and CSV editing.
-    // private readonly TargetDataViewModel _csvViewModel;
-    // private DataRow? _targetRow;
-    // private readonly string _imageGroupKey;
-    // Temporarily disabled with annotated image saving: private readonly BitmapSource _sourceImage;
-    // Temporarily disabled with annotated image saving: private readonly ImageSaveService _imageSaveService = new ImageSaveService();
+    private readonly DataTable _workingCsvData;
+    private readonly string? _sourceCsvPath;
+    private readonly string? _motorConversionError;
+    private DataRow? _targetRow;
+    private readonly BitmapSource _sourceImage;
+    private readonly ImageSaveService _imageSaveService = new ImageSaveService();
     private readonly Stack<Canvas> _undoStack = new Stack<Canvas>();
-    // Temporarily disabled with CSV coordinate editing:
-    // private readonly Stack<CoordinateEditSnapshot> _coordinateEditUndoStack = new Stack<CoordinateEditSnapshot>();
+    private readonly Stack<CoordinateEditSnapshot> _coordinateEditUndoStack = new Stack<CoordinateEditSnapshot>();
     private TextBlock? _coordinatePreviewLabel;
     private bool _navigatingMinimap;
     private bool _isPanning;
@@ -45,15 +42,21 @@ public partial class ImageViewerWindow : Window
         get { return _fitScale * _viewModel.Zoom; }
     }
 
-    public ImageViewerWindow(BitmapSource imageSource, string imagePath, TargetDataViewModel csvViewModel, DataRow targetRow)
+    public ImageViewerWindow(BitmapSource imageSource, string imagePath, DataTable csvData,
+        int targetRowIndex, string? sourceCsvPath)
     {
         InitializeComponent();
-        // Temporarily disabled with annotated image saving: _sourceImage = imageSource;
-        // Temporarily disabled with the CSV coordinate ID feature:
-        // _csvViewModel = csvViewModel;
-        // _targetRow = targetRow;
-        // _imageGroupKey = IOPath.GetFileNameWithoutExtension(imagePath);
+        _sourceImage = imageSource;
+        _workingCsvData = csvData.Copy();
+        _sourceCsvPath = sourceCsvPath;
+        if (targetRowIndex >= 0 && targetRowIndex < _workingCsvData.Rows.Count)
+            _targetRow = _workingCsvData.Rows[targetRowIndex];
+
         _viewModel = new ImageViewerViewModel(imagePath);
+        bool motorValuesConverted = _viewModel.ConvertMotorValuesToMillimeters(
+            _workingCsvData, out string conversionError);
+        if (!motorValuesConverted)
+            _motorConversionError = conversionError;
         DataContext = _viewModel;
         ViewerImage.Source = imageSource;
         MinimapImage.Source = imageSource;
@@ -71,19 +74,10 @@ public partial class ImageViewerWindow : Window
             MinimapPreviewWidth / imageSource.PixelWidth,
             MinimapPreviewHeight / imageSource.PixelHeight);
         MinimapCanvas.LayoutTransform = new ScaleTransform(minimapScale, minimapScale);
-        // Temporarily disabled with CSV coordinate editing:
-        // _csvViewModel.PropertyChanged += CsvViewModel_PropertyChanged;
-        // Closed += Window_Closed;
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
         UpdateDrawingCursor();
         Loaded += Window_Loaded;
     }
-
-    // Temporarily disabled with CSV coordinate editing:
-    // private void Window_Closed(object? sender, EventArgs e)
-    // {
-        // _csvViewModel.PropertyChanged -= CsvViewModel_PropertyChanged;
-    // }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
@@ -132,19 +126,6 @@ public partial class ImageViewerWindow : Window
         else
             DrawingCanvas.Cursor = Cursors.Cross;
     }
-
-    // Temporarily disabled with CSV coordinate editing:
-    // private void CsvViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    // {
-        // if (e.PropertyName != nameof(TargetDataViewModel.SelectedRow))
-            // return;
-        // DataRow? selectedRow = null;
-        // if (_csvViewModel.SelectedRow != null)
-            // selectedRow = _csvViewModel.SelectedRow.Row;
-        // _targetRow = null;
-        // if (selectedRow != null && _csvViewModel.ImageMatches(_imageGroupKey, selectedRow))
-            // _targetRow = selectedRow;
-    // }
 
     private void ApplyZoom()
     {
@@ -215,53 +196,69 @@ public partial class ImageViewerWindow : Window
             return;
         }
 
-        // Temporarily disabled: reading and displaying the selected CSV Coordinate ID,
-        // and writing the clicked X/Y values to TargetData.csv.
-        // Uncomment this block when those features are needed again.
-        // if (_targetRow == null)
-        // {
-            // MessageBox.Show(this, "Select a matching row.", "No row", MessageBoxButton.OK, MessageBoxImage.Warning);
-            // e.Handled = true;
-            // return;
-        // }
-        // DataColumn? coordinateColumn = CsvDataService.FindColumn(_targetRow.Table, "Coordinate ID");
-        // if (coordinateColumn == null)
-        // {
-            // MessageBox.Show(this, "TargetData.csv must contain a Coordinate ID column.",
-                // "Coordinate ID not found", MessageBoxButton.OK, MessageBoxImage.Warning);
-            // e.Handled = true;
-            // return;
-        // }
-        // string coordinateId = CsvDataService.Text(_targetRow[coordinateColumn]);
-        // if (string.IsNullOrWhiteSpace(coordinateId))
-        // {
-            // MessageBox.Show(this, "The selected CSV row has no Coordinate ID.",
-                // "Coordinate ID missing", MessageBoxButton.OK, MessageBoxImage.Warning);
-            // e.Handled = true;
-            // return;
-        // }
-        // CoordinateEditSnapshot? coordinateEdit;
-        // string coordinateError;
-        // bool coordinatesUpdated = _csvViewModel.TryUpdateCoordinates(
-            // _targetRow, point.X, point.Y, out coordinateEdit, out coordinateError);
-        // if (!coordinatesUpdated)
-        // {
-            // MessageBox.Show(this, coordinateError, "Point not saved", MessageBoxButton.OK, MessageBoxImage.Warning);
-            // e.Handled = true;
-            // return;
-        // }
-        // if (coordinateEdit == null)
-            // return;
-        // _coordinateEditUndoStack.Push(coordinateEdit);
+        if (_targetRow == null)
+        {
+            MessageBox.Show(this, "Select a matching row.", "No row", MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
 
-        Canvas pointMarker = AddPointMarker(point.X, point.Y);
+        DataColumn? coordinateColumn = ImageViewerViewModel.FindColumn(_targetRow.Table, "Coordinate ID");
+        if (coordinateColumn == null)
+        {
+            MessageBox.Show(this, "TargetData.csv must contain a Coordinate ID column.",
+                "Coordinate ID not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
+
+        string coordinateId = ImageViewerViewModel.Text(_targetRow[coordinateColumn]);
+        if (string.IsNullOrWhiteSpace(coordinateId))
+        {
+            MessageBox.Show(this, "The selected CSV row has no Coordinate ID.",
+                "Coordinate ID missing", MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
+
+        if (_motorConversionError != null)
+        {
+            MessageBox.Show(this, _motorConversionError, "Motor conversion failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
+
+        if (!_viewModel.CheckMotorPosition(_targetRow, point.X, point.Y, out string motorError))
+        {
+            MessageBox.Show(this, motorError, "Motor position check failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
+
+        CoordinateEditSnapshot? coordinateEdit;
+        string coordinateError;
+        bool coordinatesUpdated = TryUpdateCoordinates(
+            _targetRow, point.X, point.Y, out coordinateEdit, out coordinateError);
+        if (!coordinatesUpdated)
+        {
+            MessageBox.Show(this, coordinateError, "Point not saved", MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
+        if (coordinateEdit == null)
+            return;
+        _coordinateEditUndoStack.Push(coordinateEdit);
+
+        Canvas pointMarker = AddPointMarker(point.X, point.Y, coordinateId);
         _undoStack.Push(pointMarker);
         _coordinatePreviewLabel = CreateCoordinateLabel(point.X, point.Y);
         DrawingCanvas.Children.Add(_coordinatePreviewLabel);
         e.Handled = true;
     }
 
-    private Canvas AddPointMarker(double x, double y)
+    private Canvas AddPointMarker(double x, double y, string coordinateId)
     {
         Canvas marker = new Canvas
         {
@@ -288,18 +285,17 @@ public partial class ImageViewerWindow : Window
             Stroke = Brushes.Red,
             StrokeThickness = 2
         };
-        // Temporarily disabled: show the selected CSV Coordinate ID by the cross.
-        // TextBlock label = new TextBlock
-        // {
-            // Text = $"ID {coordinateId}",
-            // Foreground = Brushes.White,
-            // Background = new SolidColorBrush(Color.FromArgb(210, 0, 0, 0)),
-            // Padding = new Thickness(3),
-            // IsHitTestVisible = false
-        // };
-        // Canvas.SetLeft(label, 24);
-        // Canvas.SetTop(label, 0);
-        // marker.Children.Add(label);
+        TextBlock label = new TextBlock
+        {
+            Text = $"ID {coordinateId}",
+            Foreground = Brushes.White,
+            Background = new SolidColorBrush(Color.FromArgb(210, 0, 0, 0)),
+            Padding = new Thickness(3),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(label, 24);
+        Canvas.SetTop(label, 0);
+        marker.Children.Add(label);
 
         marker.Children.Add(horizontalLine);
         marker.Children.Add(verticalLine);
@@ -307,6 +303,36 @@ public partial class ImageViewerWindow : Window
         Canvas.SetTop(marker, y - 9);
         PointMarkerCanvas.Children.Add(marker);
         return marker;
+    }
+
+    private bool TryUpdateCoordinates(DataRow row, double x, double y,
+        out CoordinateEditSnapshot? snapshot, out string error)
+    {
+        DataColumn? xColumn = ImageViewerViewModel.FindColumn(row.Table, "X Camera");
+        DataColumn? yColumn = ImageViewerViewModel.FindColumn(row.Table, "Y Camera");
+        if (xColumn == null || yColumn == null)
+        {
+            snapshot = null;
+            error = "The CSV must contain X Camera and Y Camera columns.";
+            return false;
+        }
+
+        snapshot = new CoordinateEditSnapshot(row, row[xColumn], row[yColumn]);
+        row[xColumn] = x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        row[yColumn] = y.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        error = string.Empty;
+        return true;
+    }
+
+    private static void RestoreCoordinates(CoordinateEditSnapshot snapshot)
+    {
+        DataColumn? xColumn = ImageViewerViewModel.FindColumn(snapshot.Row.Table, "X Camera");
+        DataColumn? yColumn = ImageViewerViewModel.FindColumn(snapshot.Row.Table, "Y Camera");
+        if (xColumn != null)
+            snapshot.Row[xColumn] = snapshot.PreviousX;
+
+        if (yColumn != null)
+            snapshot.Row[yColumn] = snapshot.PreviousY;
     }
 
     private void DrawingCanvas_MouseMove(object sender, MouseEventArgs e)
@@ -340,99 +366,103 @@ public partial class ImageViewerWindow : Window
         RemoveCoordinatePreviewLabel();
         _viewModel.ClearCoordinatePreview();
 
-        // Uncomment when CSV coordinate editing is enabled again:
-        // _csvViewModel.RestoreCoordinates(_coordinateEditUndoStack.Pop());
+        RestoreCoordinates(_coordinateEditUndoStack.Pop());
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        // Temporarily disabled: saving the updated CSV and annotated image.
-        // Uncomment this block when saving is needed again.
-        // string csvBaseName = "data";
-        // if (!string.IsNullOrWhiteSpace(_csvViewModel.SourceCsvPath))
-            // csvBaseName = IOPath.GetFileNameWithoutExtension(_csvViewModel.SourceCsvPath);
-        // SaveFileDialog dialog = new SaveFileDialog();
-        // dialog.Title = "Save updated CSV";
-        // dialog.FileName = $"{csvBaseName}_updated.csv";
-        // dialog.DefaultExt = ".csv";
-        // dialog.AddExtension = true;
-        // dialog.Filter = "CSV files (*.csv)|*.csv";
-        // dialog.OverwritePrompt = true;
-        // if (dialog.ShowDialog(this) != true)
-            // return;
-        // if (!string.IsNullOrWhiteSpace(_csvViewModel.SourceCsvPath))
-        // {
-            // string sourcePath = IOPath.GetFullPath(_csvViewModel.SourceCsvPath);
-            // string outputPath = IOPath.GetFullPath(dialog.FileName);
-            // bool isSameFile = string.Equals(sourcePath, outputPath, StringComparison.OrdinalIgnoreCase);
-            // if (isSameFile)
-            // {
-                // MessageBox.Show(this, "Choose another CSV name.", "Input file", MessageBoxButton.OK, MessageBoxImage.Warning);
-                // return;
-            // }
-        // }
-        // string csvOutputPath = dialog.FileName;
-        // string? csvOutputFolder = IOPath.GetDirectoryName(csvOutputPath);
-        // if (csvOutputFolder == null)
-        // {
-            // MessageBox.Show(this, "Choose a valid folder for the updated CSV.", "Invalid folder", MessageBoxButton.OK, MessageBoxImage.Warning);
-            // return;
-        // }
-        // string imageBaseName = IOPath.GetFileNameWithoutExtension(_viewModel.SourcePath);
-        // string imageOutputPath = GetAvailableImagePath(csvOutputFolder, imageBaseName);
-        // TextBlock? coordinatePreview = _coordinatePreviewLabel;
-        // try
-        // {
-            // RemoveCoordinatePreviewLabel();
-            // SaveOriginalSizeImage(imageOutputPath);
-            // string savedCsvPath = _csvViewModel.SaveUpdatedCsv(csvOutputPath);
-            // string message = $"Saved.\nCSV: {savedCsvPath}\nImage: {imageOutputPath}";
-            // MessageBox.Show(this, message, "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
-        // }
-        // catch (Exception exception)
-        // {
-            // MessageBox.Show(this, $"Save failed: {exception.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        // }
-        // finally
-        // {
-            // if (coordinatePreview != null && _viewModel.ActiveTool == AnnotationTool.Point)
-            // {
-                // _coordinatePreviewLabel = coordinatePreview;
-                // DrawingCanvas.Children.Add(coordinatePreview);
-            // }
-        // }
+        string csvBaseName = "data";
+        if (!string.IsNullOrWhiteSpace(_sourceCsvPath))
+            csvBaseName = IOPath.GetFileNameWithoutExtension(_sourceCsvPath);
+
+        SaveFileDialog dialog = new SaveFileDialog();
+        dialog.Title = "Save updated CSV";
+        dialog.FileName = $"{csvBaseName}_updated.csv";
+        dialog.DefaultExt = ".csv";
+        dialog.AddExtension = true;
+        dialog.Filter = "CSV files (*.csv)|*.csv";
+        dialog.OverwritePrompt = true;
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(_sourceCsvPath))
+        {
+            string sourcePath = IOPath.GetFullPath(_sourceCsvPath);
+            string outputPath = IOPath.GetFullPath(dialog.FileName);
+            bool isSameFile = string.Equals(sourcePath, outputPath, StringComparison.OrdinalIgnoreCase);
+            if (isSameFile)
+            {
+                MessageBox.Show(this, "Choose another CSV name.", "Input file", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+        }
+
+        string csvOutputPath = dialog.FileName;
+        string? csvOutputFolder = IOPath.GetDirectoryName(csvOutputPath);
+        if (csvOutputFolder == null)
+        {
+            MessageBox.Show(this, "Choose a valid folder for the updated CSV.", "Invalid folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string imageBaseName = IOPath.GetFileNameWithoutExtension(_viewModel.SourcePath);
+        string imageOutputPath = GetAvailableImagePath(csvOutputFolder, imageBaseName);
+        TextBlock? coordinatePreview = _coordinatePreviewLabel;
+        try
+        {
+            RemoveCoordinatePreviewLabel();
+            SaveOriginalSizeImage(imageOutputPath);
+            _viewModel.SaveCsvCopy(_workingCsvData, csvOutputPath);
+            string savedCsvPath = csvOutputPath;
+            string message = $"Saved.\nCSV: {savedCsvPath}\nImage: {imageOutputPath}";
+            MessageBox.Show(this, message, "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, $"Save failed: {exception.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (coordinatePreview != null && _viewModel.ActiveTool == AnnotationTool.Point)
+            {
+                _coordinatePreviewLabel = coordinatePreview;
+                DrawingCanvas.Children.Add(coordinatePreview);
+            }
+        }
     }
 
-    // Temporarily disabled: helpers for saving the annotated image.
-    // private void SaveOriginalSizeImage(string imagePath)
-    // {
-        // DrawingCanvas.Children.Remove(PointMarkerCanvas);
-    //
-        // try
-        // {
-            // _imageSaveService.SaveAnnotatedImage(_sourceImage, PointMarkerCanvas, imagePath);
-        // }
-        // finally
-        // {
-            // DrawingCanvas.Children.Add(PointMarkerCanvas);
-        // }
-    // }
-    //
-    // private static string GetAvailableImagePath(string folder, string baseName)
-    // {
-        // string path = IOPath.Combine(folder, $"{baseName}_edited.png");
-        // int suffix = 2;
-        // while (File.Exists(path))
-        // {
-            // path = IOPath.Combine(folder, $"{baseName}_edited_{suffix}.png");
-            // suffix++;
-        // }
-    //
-        // return path;
-    // }
-    //
+    private void SaveOriginalSizeImage(string imagePath)
+    {
+        DrawingCanvas.Children.Remove(PointMarkerCanvas);
+
+        try
+        {
+            _imageSaveService.SaveAnnotatedImage(_sourceImage, PointMarkerCanvas, imagePath);
+        }
+        finally
+        {
+            DrawingCanvas.Children.Add(PointMarkerCanvas);
+        }
+    }
+
+    private static string GetAvailableImagePath(string folder, string baseName)
+    {
+        string path = IOPath.Combine(folder, $"{baseName}_edited.png");
+        int suffix = 2;
+        while (File.Exists(path))
+        {
+            path = IOPath.Combine(folder, $"{baseName}_edited_{suffix}.png");
+            suffix++;
+        }
+
+        return path;
+    }
+
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
+        while (_coordinateEditUndoStack.Count > 0)
+            RestoreCoordinates(_coordinateEditUndoStack.Pop());
+
         RemoveCoordinatePreviewLabel();
         _undoStack.Clear();
         PointMarkerCanvas.Children.Clear();
@@ -517,9 +547,4 @@ public partial class ImageViewerWindow : Window
         ImageScrollViewer.ScrollToVerticalOffset(point.Y * CurrentScale + GetCenteredImageOffsetY(CurrentScale) - ImageScrollViewer.ViewportHeight / 2);
     }
 
-    private void Window_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-            Close();
-    }
 }
