@@ -229,17 +229,9 @@ public partial class ImageViewerWindow : Window
             return;
         }
 
-        if (!_viewModel.CheckMotorPosition(_targetRow, point.X, point.Y, out string motorError))
-        {
-            MessageBox.Show(this, motorError, "Motor position check failed",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            e.Handled = true;
-            return;
-        }
-
         CoordinateEditSnapshot? coordinateEdit;
         string coordinateError;
-        bool coordinatesUpdated = TryUpdateCoordinates(
+        bool coordinatesUpdated = _viewModel.TryUpdateCoordinates(
             _targetRow, point.X, point.Y, out coordinateEdit, out coordinateError);
         if (!coordinatesUpdated)
         {
@@ -305,36 +297,6 @@ public partial class ImageViewerWindow : Window
         return marker;
     }
 
-    private bool TryUpdateCoordinates(DataRow row, double x, double y,
-        out CoordinateEditSnapshot? snapshot, out string error)
-    {
-        DataColumn? xColumn = ImageViewerViewModel.FindColumn(row.Table, "X Camera");
-        DataColumn? yColumn = ImageViewerViewModel.FindColumn(row.Table, "Y Camera");
-        if (xColumn == null || yColumn == null)
-        {
-            snapshot = null;
-            error = "The CSV must contain X Camera and Y Camera columns.";
-            return false;
-        }
-
-        snapshot = new CoordinateEditSnapshot(row, row[xColumn], row[yColumn]);
-        row[xColumn] = x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        row[yColumn] = y.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        error = string.Empty;
-        return true;
-    }
-
-    private static void RestoreCoordinates(CoordinateEditSnapshot snapshot)
-    {
-        DataColumn? xColumn = ImageViewerViewModel.FindColumn(snapshot.Row.Table, "X Camera");
-        DataColumn? yColumn = ImageViewerViewModel.FindColumn(snapshot.Row.Table, "Y Camera");
-        if (xColumn != null)
-            snapshot.Row[xColumn] = snapshot.PreviousX;
-
-        if (yColumn != null)
-            snapshot.Row[yColumn] = snapshot.PreviousY;
-    }
-
     private void DrawingCanvas_MouseMove(object sender, MouseEventArgs e)
     {
         if (_isPanning && DrawingCanvas.IsMouseCaptured)
@@ -366,7 +328,7 @@ public partial class ImageViewerWindow : Window
         RemoveCoordinatePreviewLabel();
         _viewModel.ClearCoordinatePreview();
 
-        RestoreCoordinates(_coordinateEditUndoStack.Pop());
+        _viewModel.RestoreCoordinates(_coordinateEditUndoStack.Pop());
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -461,7 +423,7 @@ public partial class ImageViewerWindow : Window
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         while (_coordinateEditUndoStack.Count > 0)
-            RestoreCoordinates(_coordinateEditUndoStack.Pop());
+            _viewModel.RestoreCoordinates(_coordinateEditUndoStack.Pop());
 
         RemoveCoordinatePreviewLabel();
         _undoStack.Clear();

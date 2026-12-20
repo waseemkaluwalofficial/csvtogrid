@@ -48,6 +48,7 @@ public sealed class ImageViewerViewModel : ViewModelBase
     private const double ZoomStep = 1.25;
     private const double ZoomChangeTolerance = 0.0001;
     public const double ImageDpi = 96;
+    private const int SavedColumnCount = 15;
     private const double MotorToleranceMm = 0.5;
 
     private AnnotationTool _activeTool = AnnotationTool.Pan;
@@ -250,41 +251,73 @@ public sealed class ImageViewerViewModel : ViewModelBase
         return true;
     }
 
-    public bool CheckMotorPosition(DataRow selectedRow, double cameraX, double cameraY, out string error)
+    public bool TryUpdateCoordinates(DataRow row, double cameraX, double cameraY,
+        out CoordinateEditSnapshot? snapshot, out string error)
     {
-        DataColumn? motorXColumn = FindMotorColumn(selectedRow.Table, "X");
-        DataColumn? motorYColumn = FindMotorColumn(selectedRow.Table, "Y");
-        if (motorXColumn == null || motorYColumn == null)
+        DataColumn? cameraXColumn = FindColumn(row.Table, "X Camera");
+        DataColumn? cameraYColumn = FindColumn(row.Table, "Y Camera");
+        DataColumn? motorXColumn = FindMotorColumn(row.Table, "X");
+        DataColumn? motorYColumn = FindMotorColumn(row.Table, "Y");
+        if (cameraXColumn == null || cameraYColumn == null || motorXColumn == null || motorYColumn == null)
         {
-            error = "TargetData.csv must contain X Motor and Y Motor columns.";
+            snapshot = null;
+            error = "TargetData.csv must contain Camera X/Y and Motor X/Y columns.";
             return false;
         }
 
-        bool hasMotorX = double.TryParse(Text(selectedRow[motorXColumn]), NumberStyles.Float,
+        bool hasMotorX = double.TryParse(Text(row[motorXColumn]), NumberStyles.Float,
             CultureInfo.InvariantCulture, out double motorX);
-        bool hasMotorY = double.TryParse(Text(selectedRow[motorYColumn]), NumberStyles.Float,
+        bool hasMotorY = double.TryParse(Text(row[motorYColumn]), NumberStyles.Float,
             CultureInfo.InvariantCulture, out double motorY);
         if (!hasMotorX || !hasMotorY)
         {
+            snapshot = null;
             error = "The selected row must contain numeric X Motor and Y Motor values in mm.";
             return false;
         }
 
         double expectedMotorX = PixelToMillimeters(cameraX);
         double expectedMotorY = PixelToMillimeters(cameraY);
-        double xDifference = Math.Abs(expectedMotorX - motorX);
-        double yDifference = Math.Abs(expectedMotorY - motorY);
-
-        if (xDifference > MotorToleranceMm || yDifference > MotorToleranceMm)
+        bool motorValuesAreZero = motorX == 0 && motorY == 0;
+        if (!motorValuesAreZero &&
+            (Math.Abs(expectedMotorX - motorX) > MotorToleranceMm ||
+             Math.Abs(expectedMotorY - motorY) > MotorToleranceMm))
         {
+            snapshot = null;
             error = $"Clicked position does not match the row's motor position within {MotorToleranceMm:0.0} mm. " +
                 $"Expected X/Y: {expectedMotorX:0.###}, {expectedMotorY:0.###} mm. " +
                 $"CSV X/Y: {motorX:0.###}, {motorY:0.###} mm.";
             return false;
         }
 
+        snapshot = new CoordinateEditSnapshot(row, row[cameraXColumn], row[cameraYColumn],
+            row[motorXColumn], row[motorYColumn]);
+        row[cameraXColumn] = cameraX.ToString("0.##", CultureInfo.InvariantCulture);
+        row[cameraYColumn] = cameraY.ToString("0.##", CultureInfo.InvariantCulture);
+        if (motorValuesAreZero)
+        {
+            row[motorXColumn] = expectedMotorX.ToString("0.#########", CultureInfo.InvariantCulture);
+            row[motorYColumn] = expectedMotorY.ToString("0.#########", CultureInfo.InvariantCulture);
+        }
+
         error = string.Empty;
         return true;
+    }
+
+    public void RestoreCoordinates(CoordinateEditSnapshot snapshot)
+    {
+        DataColumn? cameraXColumn = FindColumn(snapshot.Row.Table, "X Camera");
+        DataColumn? cameraYColumn = FindColumn(snapshot.Row.Table, "Y Camera");
+        DataColumn? motorXColumn = FindMotorColumn(snapshot.Row.Table, "X");
+        DataColumn? motorYColumn = FindMotorColumn(snapshot.Row.Table, "Y");
+        if (cameraXColumn != null)
+            snapshot.Row[cameraXColumn] = snapshot.PreviousX;
+        if (cameraYColumn != null)
+            snapshot.Row[cameraYColumn] = snapshot.PreviousY;
+        if (motorXColumn != null)
+            snapshot.Row[motorXColumn] = snapshot.PreviousMotorX;
+        if (motorYColumn != null)
+            snapshot.Row[motorYColumn] = snapshot.PreviousMotorY;
     }
 
     private static DataColumn? FindMotorColumn(DataTable table, string axis)
@@ -310,18 +343,14 @@ public sealed class ImageViewerViewModel : ViewModelBase
     public void SaveCsvCopy(DataTable table, string filePath)
     {
         using StreamWriter writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
-        List<string> headers = new List<string>();
-
-        foreach (DataColumn column in table.Columns)
-            headers.Add(column.ColumnName);
-
-        WriteCsvRecord(writer, headers);
+        int columnCount = Math.Min(table.Columns.Count, SavedColumnCount);
 
         foreach (DataRow row in table.Rows)
         {
             List<string> values = new List<string>();
-            foreach (object? value in row.ItemArray)
+            for (int columnIndex = 0; columnIndex < columnCount; columnIndex++)
             {
+                object? value = row[columnIndex];
                 string text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
                 values.Add(text);
             }
@@ -348,20 +377,26 @@ public sealed class ImageViewerViewModel : ViewModelBase
 
         return $"\"{value.Replace("\"", "\"\"")}\"";
     }
+
 }
 
 public sealed class CoordinateEditSnapshot
 {
-    public CoordinateEditSnapshot(DataRow row, object previousX, object previousY)
+    public CoordinateEditSnapshot(DataRow row, object previousX, object previousY,
+        object previousMotorX, object previousMotorY)
     {
         Row = row;
         PreviousX = previousX;
         PreviousY = previousY;
+        PreviousMotorX = previousMotorX;
+        PreviousMotorY = previousMotorY;
     }
 
     public DataRow Row { get; }
     public object PreviousX { get; }
     public object PreviousY { get; }
+    public object PreviousMotorX { get; }
+    public object PreviousMotorY { get; }
 }
 
 public sealed class ImageSaveService
