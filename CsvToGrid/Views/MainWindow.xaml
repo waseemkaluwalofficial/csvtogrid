@@ -24,11 +24,11 @@
                     <TextBlock Text="Variety:" VerticalAlignment="Center" Margin="0,0,5,0" />
                     <TextBox Width="120" Height="30" Padding="5" VerticalContentAlignment="Center"
                              Margin="0,0,15,0"
-                             Text="{Binding TargetData.CsvData[0][Variety], UpdateSourceTrigger=PropertyChanged}"
+                             Text="{Binding CsvData[0][Variety], UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="Search Variety" />
                     <TextBlock Text="Work ID:" VerticalAlignment="Center" Margin="0,0,5,0" />
                     <TextBox Width="100" Height="30" Padding="5" VerticalContentAlignment="Center"
-                             Text="{Binding TargetData.CsvData[0][Work ID Upper], UpdateSourceTrigger=PropertyChanged}"
+                             Text="{Binding CsvData[0][Work ID Upper], UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="Search Work ID" />
                 </StackPanel>
 
@@ -36,12 +36,12 @@
                     <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="200,0,5,0" />
                     <TextBox Width="100" Height="30" Padding="5" VerticalContentAlignment="Center"
                              Margin="20,0,15,0"
-                             Text="{Binding TargetData.FilterText, UpdateSourceTrigger=PropertyChanged}"
+                             Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="Filter CSV 1" />
                 </StackPanel>
 
-                <DataGrid Grid.Row="2" ItemsSource="{Binding TargetData.CsvData}"
-                          SelectedItem="{Binding TargetData.SelectedRow, Mode=TwoWay}"
+        <DataGrid Grid.Row="2" ItemsSource="{Binding CsvData}"
+                          SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                           PreviewMouseLeftButtonUp="TargetDataGrid_PreviewMouseLeftButtonUp"
                           Sorting="TargetDataGrid_Sorting" AutoGenerateColumns="False"
                           SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="True"
@@ -61,11 +61,11 @@
                 <Grid.Resources>
                     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
                 </Grid.Resources>
-                <Image Source="{Binding Images.SelectedImage}" MouseLeftButtonDown="OpenImageViewer"
+                <Image Source="{Binding SelectedImage}" MouseLeftButtonDown="OpenImageViewer"
                        Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                       Visibility="{Binding Images.HasSingleShotImage, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <ItemsControl ItemsSource="{Binding Images.SelectedShotImages}"
-                              Visibility="{Binding Images.HasMultipleShotImages, Converter={StaticResource BooleanToVisibilityConverter}}">
+                       Visibility="{Binding HasSingleShotImage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ItemsControl ItemsSource="{Binding SelectedShotImages}"
+                              Visibility="{Binding HasMultipleShotImages, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="4" />

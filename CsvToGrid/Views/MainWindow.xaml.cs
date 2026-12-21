@@ -40,7 +40,7 @@ public partial class MainWindow : Window
     {
         DataGrid? grid = sender as DataGrid;
         MainViewModel? viewModel = DataContext as MainViewModel;
-        DataView? data = viewModel?.TargetData.CsvData;
+        DataView? data = viewModel?.CsvData;
         if (grid == null || data == null)
         {
             e.Handled = true;
@@ -86,8 +86,8 @@ public partial class MainWindow : Window
         if (viewModel == null)
             return;
 
-        DataRowView? selectedRow = viewModel.TargetData.SelectedRow;
-        DataTable? csvData = viewModel.TargetData.CsvData?.Table;
+        DataRowView? selectedRow = viewModel.SelectedRow;
+        DataTable? csvData = viewModel.CsvData?.Table;
         if (selectedRow == null || csvData == null)
             return;
 
@@ -100,14 +100,14 @@ public partial class MainWindow : Window
         if (imageControl != null)
             image = imageControl.DataContext as ShotImage;
 
-        if (image == null && viewModel.Images.SelectedShotImages.Count > 0)
-            image = viewModel.Images.SelectedShotImages[0];
+        if (image == null && viewModel.SelectedShotImages.Count > 0)
+            image = viewModel.SelectedShotImages[0];
 
         if (image == null)
             return;
 
         ImageViewerWindow viewer = new ImageViewerWindow(image.Bitmap, image.Path,
-            csvData, targetRowIndex, selectedRow.Row, viewModel.TargetData.SourceCsvPath);
+            csvData, targetRowIndex, selectedRow.Row, viewModel.SourceCsvPath);
         viewer.Owner = this;
         viewer.Show();
     }

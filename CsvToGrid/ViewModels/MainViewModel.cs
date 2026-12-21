@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Data;
 using System.IO;
 using System.Windows;
@@ -11,104 +12,27 @@ using CsvToGrid.Services;
 
 namespace CsvToGrid;
 
-public sealed class MainViewModel
+public sealed class MainViewModel : INotifyPropertyChanged
 {
     private readonly CsvDataService _csvService = new CsvDataService();
     private readonly ImageService _imageService = new ImageService();
     private string? _folder;
-
-    public MainViewModel()
-    {
-        TargetData = new TargetDataViewModel(_csvService);
-        Images = new ImageViewModel(_imageService);
-        LoadTargetDataCommand = new RelayCommand(LoadFolder);
-    }
-
-    public TargetDataViewModel TargetData { get; }
-    public ImageViewModel Images { get; }
-    public ICommand LoadTargetDataCommand { get; }
-
-    public void LoadImagesForRow(DataRow row)
-    {
-        Images.Load(row, _folder);
-    }
-
-    private void LoadFolder()
-    {
-        OpenFolderDialog dialog = new OpenFolderDialog();
-        dialog.Title = "Select a folder containing TargetData.csv";
-        if (dialog.ShowDialog() != true)
-            return;
-
-        _folder = dialog.FolderName;
-        TargetData.Load(_folder);
-        Images.Load(null, _folder);
-    }
-}
-
-public sealed class ImageViewModel : ViewModelBase
-{
-    private readonly ImageService _imageService;
-    private BitmapImage? _selectedImage;
-
-    public ImageViewModel(ImageService imageService)
-    {
-        _imageService = imageService;
-    }
-
-    public ObservableCollection<ShotImage> SelectedShotImages { get; } = new ObservableCollection<ShotImage>();
-    public bool HasSingleShotImage { get { return SelectedShotImages.Count == 1; } }
-    public bool HasMultipleShotImages { get { return SelectedShotImages.Count > 1; } }
-
-    public BitmapImage? SelectedImage
-    {
-        get { return _selectedImage; }
-        private set { SetProperty(ref _selectedImage, value, nameof(SelectedImage)); }
-    }
-
-    public void Load(DataRow? row, string? folder)
-    {
-        SelectedShotImages.Clear();
-        if (row != null && !string.IsNullOrWhiteSpace(folder))
-        {
-            List<string> imagePaths = _imageService.FindRowImages(folder, row);
-            foreach (string path in imagePaths)
-            {
-                BitmapImage? image = _imageService.TryLoadImage(path, out string errorMessage);
-                if (image != null)
-                {
-                    SelectedShotImages.Add(new ShotImage(path, image));
-                }
-                else
-                {
-                    string imageName = Path.GetFileName(path);
-                    MessageBox.Show($"Could not open {imageName}.\n{errorMessage}",
-                        "Image load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-            }
-        }
-
-        if (SelectedShotImages.Count == 1)
-            SelectedImage = SelectedShotImages[0].Bitmap;
-        else
-            SelectedImage = null;
-
-        OnPropertyChanged(nameof(HasSingleShotImage));
-        OnPropertyChanged(nameof(HasMultipleShotImages));
-    }
-}
-
-public sealed class TargetDataViewModel : ViewModelBase
-{
-    private readonly CsvDataService _csvService;
     private DataView? _csvData;
     private DataRowView? _selectedRow;
     private string _filterText = string.Empty;
+    private BitmapImage? _selectedImage;
 
-    public TargetDataViewModel(CsvDataService csvService)
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public MainViewModel()
     {
-        _csvService = csvService;
+        LoadTargetDataCommand = new RelayCommand(LoadFolder);
     }
+
+    public ICommand LoadTargetDataCommand { get; }
+    public ObservableCollection<ShotImage> SelectedShotImages { get; } = new ObservableCollection<ShotImage>();
+    public bool HasSingleShotImage { get { return SelectedShotImages.Count == 1; } }
+    public bool HasMultipleShotImages { get { return SelectedShotImages.Count > 1; } }
 
     public DataView? CsvData
     {
@@ -134,14 +58,58 @@ public sealed class TargetDataViewModel : ViewModelBase
 
     public string? SourceCsvPath { get; private set; }
 
-    public void Load(string folder)
+    public BitmapImage? SelectedImage
     {
-        string path = Path.Combine(folder, "TargetData.csv");
-        SourceCsvPath = path;
+        get { return _selectedImage; }
+        private set { SetProperty(ref _selectedImage, value, nameof(SelectedImage)); }
+    }
+
+    public void LoadImagesForRow(DataRow? row)
+    {
+        SelectedShotImages.Clear();
+        if (row != null && !string.IsNullOrWhiteSpace(_folder))
+        {
+            List<string> imagePaths = _imageService.FindRowImages(_folder, row);
+            foreach (string path in imagePaths)
+            {
+                BitmapImage? image = _imageService.TryLoadImage(path, out string errorMessage);
+                if (image != null)
+                {
+                    SelectedShotImages.Add(new ShotImage(path, image));
+                }
+                else
+                {
+                    string imageName = Path.GetFileName(path);
+                    MessageBox.Show($"Could not open {imageName}.\n{errorMessage}",
+                        "Image load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+        }
+
+        if (SelectedShotImages.Count == 1)
+            SelectedImage = SelectedShotImages[0].Bitmap;
+        else
+            SelectedImage = null;
+
+        OnPropertyChanged(nameof(HasSingleShotImage));
+        OnPropertyChanged(nameof(HasMultipleShotImages));
+    }
+
+    private void LoadFolder()
+    {
+        OpenFolderDialog dialog = new OpenFolderDialog();
+        dialog.Title = "Select a folder containing TargetData.csv";
+        if (dialog.ShowDialog() != true)
+            return;
+
+        _folder = dialog.FolderName;
+        string csvPath = Path.Combine(_folder, "TargetData.csv");
+        SourceCsvPath = csvPath;
         SelectedRow = null;
         CsvData = null;
+        LoadImagesForRow(null);
 
-        if (!File.Exists(path))
+        if (!File.Exists(csvPath))
         {
             MessageBox.Show("TargetData.csv was not found in the selected folder.",
                 "Target data file not found", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -150,7 +118,7 @@ public sealed class TargetDataViewModel : ViewModelBase
 
         try
         {
-            DataTable table = _csvService.ReadTargetData(path);
+            DataTable table = _csvService.ReadTargetData(csvPath);
             CsvData = table.DefaultView;
         }
         catch (Exception exception)
@@ -183,5 +151,20 @@ public sealed class TargetDataViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CsvData));
+    }
+
+    private bool SetProperty<T>(ref T field, T value, string propertyName)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
+
+        field = value;
+        OnPropertyChanged(propertyName);
+        return true;
+    }
+
+    private void OnPropertyChanged(string propertyName)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
