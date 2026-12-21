@@ -16,6 +16,7 @@ public sealed class MainViewModel : ViewModelBase
     private readonly CsvDataService _csvService = new CsvDataService();
     private readonly ImageService _imageService = new ImageService();
     private string? _folder;
+    private string? _sourceCsvPath;
     private DataView? _csvData;
     private DataRowView? _selectedRow;
     private string _filterText = string.Empty;
@@ -54,8 +55,6 @@ public sealed class MainViewModel : ViewModelBase
                 FilterRows();
         }
     }
-
-    public string? SourceCsvPath { get; private set; }
 
     public BitmapImage? SelectedImage
     {
@@ -103,7 +102,7 @@ public sealed class MainViewModel : ViewModelBase
 
         _folder = dialog.FolderName;
         string csvPath = Path.Combine(_folder, "TargetData.csv");
-        SourceCsvPath = csvPath;
+        _sourceCsvPath = csvPath;
         SelectedRow = null;
         CsvData = null;
         LoadImagesForRow(null);
@@ -137,8 +136,8 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         string fileName = "TargetData_updated.csv";
-        if (!string.IsNullOrWhiteSpace(SourceCsvPath))
-            fileName = Path.GetFileNameWithoutExtension(SourceCsvPath) + "_updated.csv";
+        if (!string.IsNullOrWhiteSpace(_sourceCsvPath))
+            fileName = Path.GetFileNameWithoutExtension(_sourceCsvPath) + "_updated.csv";
 
         if (!Directory.Exists(UpdatedCsvFolder))
         {

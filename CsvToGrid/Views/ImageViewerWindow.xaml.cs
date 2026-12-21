@@ -358,18 +358,13 @@ public partial class ImageViewerWindow : Window
         try
         {
             string imagePath = GetAvailableImagePath(UpdatedImagesFolder, "UpdatedImage");
-            SaveOriginalSizeImage(x, y, coordinateId, imagePath);
+            _imageSaveService.SaveAnnotatedImage(_sourceImage, x, y, coordinateId, imagePath);
         }
         catch (Exception exception)
         {
             MessageBox.Show(this, $"Could not save the updated image.\n{exception.Message}",
                 "Image save failed", MessageBoxButton.OK, MessageBoxImage.Error);
         }
-    }
-
-    private void SaveOriginalSizeImage(double x, double y, string coordinateId, string imagePath)
-    {
-        _imageSaveService.SaveAnnotatedImage(_sourceImage, x, y, coordinateId, imagePath);
     }
 
     private static string GetAvailableImagePath(string folder, string baseName)

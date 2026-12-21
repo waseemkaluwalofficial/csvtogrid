@@ -3,10 +3,9 @@ using System.ComponentModel;
 using System.Data;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Input;
 using CsvToGrid.Commands;
 
 namespace CsvToGrid
