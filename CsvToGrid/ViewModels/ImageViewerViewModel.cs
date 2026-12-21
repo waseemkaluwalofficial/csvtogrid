@@ -2,7 +2,6 @@ using System.Globalization;
 using System.ComponentModel;
 using System.Data;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -48,23 +47,20 @@ public sealed class ImageViewerViewModel : ViewModelBase
     private const double ZoomStep = 1.25;
     private const double ZoomChangeTolerance = 0.0001;
     public const double ImageDpi = 96;
-    private const int SavedColumnCount = 15;
 
     private AnnotationTool _activeTool = AnnotationTool.Pan;
     private double _zoom = 1;
     private double? _coordinatePreviewX;
     private double? _coordinatePreviewY;
 
-    public ImageViewerViewModel(string imagePath)
+    public ImageViewerViewModel()
     {
-        SourcePath = imagePath;
         SelectPointToolCommand = new RelayCommand(SelectPointTool);
         SelectPanToolCommand = new RelayCommand(SelectPanTool);
         ZoomInCommand = new RelayCommand(ZoomIn);
         ZoomOutCommand = new RelayCommand(ZoomOut);
     }
 
-    public string SourcePath { get; }
     public string PointSummary
     {
         get
@@ -328,44 +324,6 @@ public sealed class ImageViewerViewModel : ViewModelBase
         return pixels * 25.4 / ImageDpi;
     }
 
-    public void SaveCsvCopy(DataTable table, string filePath)
-    {
-        using StreamWriter writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
-        int columnCount = Math.Min(table.Columns.Count, SavedColumnCount);
-
-        foreach (DataRow row in table.Rows)
-        {
-            List<string> values = new List<string>();
-            for (int columnIndex = 0; columnIndex < columnCount; columnIndex++)
-            {
-                object? value = row[columnIndex];
-                string text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
-                values.Add(text);
-            }
-
-            WriteCsvRecord(writer, values);
-        }
-    }
-
-    private static void WriteCsvRecord(TextWriter writer, List<string> fields)
-    {
-        List<string> escapedFields = new List<string>();
-        foreach (string field in fields)
-            escapedFields.Add(EscapeCsvField(field));
-
-        writer.WriteLine(string.Join(",", escapedFields));
-    }
-
-    private static string EscapeCsvField(string value)
-    {
-        bool needsQuotes = value.Contains(',') || value.Contains('"') ||
-            value.Contains('\r') || value.Contains('\n');
-        if (!needsQuotes)
-            return value;
-
-        return $"\"{value.Replace("\"", "\"\"")}\"";
-    }
-
 }
 
 public sealed class CoordinateEditSnapshot
@@ -389,44 +347,38 @@ public sealed class CoordinateEditSnapshot
 
 public sealed class ImageSaveService
 {
-    public void SaveAnnotatedImage(BitmapSource sourceImage, Canvas markerCanvas, string filePath)
+    public void SaveAnnotatedImage(BitmapSource sourceImage, double x, double y,
+        string coordinateId, string filePath)
     {
         int imageWidth = sourceImage.PixelWidth;
         int imageHeight = sourceImage.PixelHeight;
         if (imageWidth <= 0 || imageHeight <= 0)
             throw new InvalidOperationException("The image has no size.");
 
-        Transform originalTransform = markerCanvas.LayoutTransform;
-        try
+        DrawingVisual annotatedImage = new DrawingVisual();
+        using (DrawingContext drawingContext = annotatedImage.RenderOpen())
         {
-            markerCanvas.LayoutTransform = Transform.Identity;
-            markerCanvas.Measure(new Size(imageWidth, imageHeight));
-            markerCanvas.Arrange(new Rect(0, 0, imageWidth, imageHeight));
-            markerCanvas.UpdateLayout();
+            drawingContext.DrawImage(sourceImage, new Rect(0, 0, imageWidth, imageHeight));
 
-            RenderTargetBitmap markerImage = new RenderTargetBitmap(
-                imageWidth, imageHeight, ImageViewerViewModel.ImageDpi,
-                ImageViewerViewModel.ImageDpi, PixelFormats.Pbgra32);
-            markerImage.Render(markerCanvas);
+            Pen crossPen = new Pen(Brushes.Red, 2);
+            drawingContext.DrawLine(crossPen, new Point(x - 9, y), new Point(x + 9, y));
+            drawingContext.DrawLine(crossPen, new Point(x, y - 9), new Point(x, y + 9));
 
-            DrawingVisual fullImageVisual = new DrawingVisual();
-            using (DrawingContext drawingContext = fullImageVisual.RenderOpen())
-            {
-                drawingContext.DrawImage(sourceImage, new Rect(0, 0, imageWidth, imageHeight));
-                drawingContext.DrawImage(markerImage, new Rect(0, 0, imageWidth, imageHeight));
-            }
-
-            RenderTargetBitmap fullImage = new RenderTargetBitmap(
-                imageWidth, imageHeight, ImageViewerViewModel.ImageDpi,
-                ImageViewerViewModel.ImageDpi, PixelFormats.Pbgra32);
-            fullImage.Render(fullImageVisual);
-            SavePng(fullImage, filePath);
+            FormattedText label = new FormattedText(
+                $"ID {coordinateId}", CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12,
+                Brushes.White, 1.0);
+            Rect labelBackground = new Rect(x + 15, y - 9, label.Width + 6, label.Height + 6);
+            Brush background = new SolidColorBrush(Color.FromArgb(210, 0, 0, 0));
+            drawingContext.DrawRectangle(background, null, labelBackground);
+            drawingContext.DrawText(label, new Point(x + 18, y - 6));
         }
-        finally
-        {
-            markerCanvas.LayoutTransform = originalTransform;
-            markerCanvas.UpdateLayout();
-        }
+
+        RenderTargetBitmap fullImage = new RenderTargetBitmap(
+            imageWidth, imageHeight, ImageViewerViewModel.ImageDpi,
+            ImageViewerViewModel.ImageDpi, PixelFormats.Pbgra32);
+        fullImage.Render(annotatedImage);
+        SavePng(fullImage, filePath);
     }
 
     private static void SavePng(BitmapSource bitmap, string filePath)

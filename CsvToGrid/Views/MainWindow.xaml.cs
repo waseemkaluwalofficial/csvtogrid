@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using CsvToGrid;
 
 namespace CsvToGrid.Views;
@@ -49,10 +50,10 @@ public partial class MainWindow : Window
         if (targetRowIndex < 0)
             return;
 
-        MainViewModel.ShotImage? image = null;
+        BitmapImage? image = null;
         FrameworkElement? imageControl = sender as FrameworkElement;
         if (imageControl != null)
-            image = imageControl.DataContext as MainViewModel.ShotImage;
+            image = imageControl.DataContext as BitmapImage;
 
         if (image == null && viewModel.SelectedShotImages.Count > 0)
             image = viewModel.SelectedShotImages[0];
@@ -60,8 +61,7 @@ public partial class MainWindow : Window
         if (image == null)
             return;
 
-        ImageViewerWindow viewer = new ImageViewerWindow(image.Bitmap, image.Path,
-            csvData, targetRowIndex, selectedRow.Row, viewModel.SourceCsvPath);
+        ImageViewerWindow viewer = new ImageViewerWindow(image, csvData, targetRowIndex);
         viewer.Owner = this;
         viewer.Show();
     }

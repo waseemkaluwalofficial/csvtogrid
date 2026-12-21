@@ -10,7 +10,6 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using CsvToGrid;
 using CsvToGrid.Services;
-using Microsoft.Win32;
 using IOPath = System.IO.Path;
 
 namespace CsvToGrid.Views;
@@ -21,10 +20,10 @@ public partial class ImageViewerWindow : Window
     private const double MinimapPreviewHeight = 160;
     private const double ImageFitMargin = 24;
     private const double ZoomChangeTolerance = 0.0001;
+    private const string UpdatedImagesFolder = @"C:\Users\Waseem\Desktop\csvgrid\csvtogrid\Updated Images";
     private readonly ImageViewerViewModel _viewModel;
     private readonly DataTable _workingCsvData;
     private readonly DataRow _mainWindowRow;
-    private readonly string? _sourceCsvPath;
     private readonly string? _motorConversionError;
     private DataRow? _targetRow;
     private readonly BitmapSource _sourceImage;
@@ -44,18 +43,18 @@ public partial class ImageViewerWindow : Window
         get { return _fitScale * _viewModel.Zoom; }
     }
 
-    public ImageViewerWindow(BitmapSource imageSource, string imagePath, DataTable csvData,
-        int targetRowIndex, DataRow mainWindowRow, string? sourceCsvPath)
+    public ImageViewerWindow(BitmapSource imageSource, DataTable csvData, int targetRowIndex)
     {
         InitializeComponent();
-        _sourceImage = imageSource;
-        _workingCsvData = csvData.Copy();
-        _mainWindowRow = mainWindowRow;
-        _sourceCsvPath = sourceCsvPath;
-        if (targetRowIndex >= 0 && targetRowIndex < _workingCsvData.Rows.Count)
-            _targetRow = _workingCsvData.Rows[targetRowIndex];
+        if (targetRowIndex < 0 || targetRowIndex >= csvData.Rows.Count)
+            throw new ArgumentOutOfRangeException(nameof(targetRowIndex));
 
-        _viewModel = new ImageViewerViewModel(imagePath);
+        _sourceImage = imageSource;
+        _mainWindowRow = csvData.Rows[targetRowIndex];
+        _workingCsvData = csvData.Copy();
+        _targetRow = _workingCsvData.Rows[targetRowIndex];
+
+        _viewModel = new ImageViewerViewModel();
         bool motorValuesConverted = _viewModel.ConvertMotorValuesToMillimeters(
             _workingCsvData, out string conversionError);
         if (!motorValuesConverted)
@@ -259,8 +258,12 @@ public partial class ImageViewerWindow : Window
 
         _coordinateEditUndoStack.Push(coordinateEdit);
 
+        if (_undoStack.Count > 0)
+            PointMarkerCanvas.Children.Remove(_undoStack.Peek());
+
         Canvas pointMarker = AddPointMarker(point.X, point.Y, coordinateId);
         _undoStack.Push(pointMarker);
+        SaveUpdatedImageAutomatically(point.X, point.Y, coordinateId);
         _coordinatePreviewLabel = CreateCoordinateLabel(point.X, point.Y);
         DrawingCanvas.Children.Add(_coordinatePreviewLabel);
         e.Handled = true;
@@ -346,82 +349,27 @@ public partial class ImageViewerWindow : Window
 
         _viewModel.RestoreCoordinates(_coordinateEditUndoStack.Pop());
         ShareCameraCoordinates();
+        if (_undoStack.Count > 0)
+            PointMarkerCanvas.Children.Add(_undoStack.Peek());
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private void SaveUpdatedImageAutomatically(double x, double y, string coordinateId)
     {
-        string csvBaseName = "data";
-        if (!string.IsNullOrWhiteSpace(_sourceCsvPath))
-            csvBaseName = IOPath.GetFileNameWithoutExtension(_sourceCsvPath);
-
-        SaveFileDialog dialog = new SaveFileDialog();
-        dialog.Title = "Save updated CSV";
-        dialog.FileName = $"{csvBaseName}_updated.csv";
-        dialog.DefaultExt = ".csv";
-        dialog.AddExtension = true;
-        dialog.Filter = "CSV files (*.csv)|*.csv";
-        dialog.OverwritePrompt = true;
-        if (dialog.ShowDialog(this) != true)
-            return;
-
-        if (!string.IsNullOrWhiteSpace(_sourceCsvPath))
-        {
-            string sourcePath = IOPath.GetFullPath(_sourceCsvPath);
-            string outputPath = IOPath.GetFullPath(dialog.FileName);
-            bool isSameFile = string.Equals(sourcePath, outputPath, StringComparison.OrdinalIgnoreCase);
-            if (isSameFile)
-            {
-                MessageBox.Show(this, "Choose another CSV name.", "Input file", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-        }
-
-        string csvOutputPath = dialog.FileName;
-        string? csvOutputFolder = IOPath.GetDirectoryName(csvOutputPath);
-        if (csvOutputFolder == null)
-        {
-            MessageBox.Show(this, "Choose a valid folder for the updated CSV.", "Invalid folder", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        string imageBaseName = IOPath.GetFileNameWithoutExtension(_viewModel.SourcePath);
-        string imageOutputPath = GetAvailableImagePath(csvOutputFolder, imageBaseName);
-        TextBlock? coordinatePreview = _coordinatePreviewLabel;
         try
         {
-            RemoveCoordinatePreviewLabel();
-            SaveOriginalSizeImage(imageOutputPath);
-            _viewModel.SaveCsvCopy(_workingCsvData, csvOutputPath);
-            string savedCsvPath = csvOutputPath;
-            string message = $"Saved.\nCSV: {savedCsvPath}\nImage: {imageOutputPath}";
-            MessageBox.Show(this, message, "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+            string imagePath = GetAvailableImagePath(UpdatedImagesFolder, "UpdatedImage");
+            SaveOriginalSizeImage(x, y, coordinateId, imagePath);
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, $"Save failed: {exception.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            if (coordinatePreview != null && _viewModel.ActiveTool == AnnotationTool.Point)
-            {
-                _coordinatePreviewLabel = coordinatePreview;
-                DrawingCanvas.Children.Add(coordinatePreview);
-            }
+            MessageBox.Show(this, $"Could not save the updated image.\n{exception.Message}",
+                "Image save failed", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
-    private void SaveOriginalSizeImage(string imagePath)
+    private void SaveOriginalSizeImage(double x, double y, string coordinateId, string imagePath)
     {
-        DrawingCanvas.Children.Remove(PointMarkerCanvas);
-
-        try
-        {
-            _imageSaveService.SaveAnnotatedImage(_sourceImage, PointMarkerCanvas, imagePath);
-        }
-        finally
-        {
-            DrawingCanvas.Children.Add(PointMarkerCanvas);
-        }
+        _imageSaveService.SaveAnnotatedImage(_sourceImage, x, y, coordinateId, imagePath);
     }
 
     private static string GetAvailableImagePath(string folder, string baseName)

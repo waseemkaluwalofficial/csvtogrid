@@ -12,6 +12,7 @@ namespace CsvToGrid;
 
 public sealed class MainViewModel : ViewModelBase
 {
+    private const string UpdatedCsvFolder = @"C:\Users\Waseem\Desktop\csvgrid\csvtogrid\Updated CSV";
     private readonly CsvDataService _csvService = new CsvDataService();
     private readonly ImageService _imageService = new ImageService();
     private string? _folder;
@@ -23,10 +24,12 @@ public sealed class MainViewModel : ViewModelBase
     public MainViewModel()
     {
         LoadTargetDataCommand = new RelayCommand(LoadFolder);
+        SaveUpdatedCsvCommand = new RelayCommand(SaveUpdatedCsv);
     }
 
     public ICommand LoadTargetDataCommand { get; }
-    public ObservableCollection<ShotImage> SelectedShotImages { get; } = new ObservableCollection<ShotImage>();
+    public ICommand SaveUpdatedCsvCommand { get; }
+    public ObservableCollection<BitmapImage> SelectedShotImages { get; } = new ObservableCollection<BitmapImage>();
     public bool HasSingleShotImage { get { return SelectedShotImages.Count == 1; } }
     public bool HasMultipleShotImages { get { return SelectedShotImages.Count > 1; } }
 
@@ -71,7 +74,7 @@ public sealed class MainViewModel : ViewModelBase
                 BitmapImage? image = _imageService.TryLoadImage(path, out string errorMessage);
                 if (image != null)
                 {
-                    SelectedShotImages.Add(new ShotImage(path, image));
+                    SelectedShotImages.Add(image);
                 }
                 else
                 {
@@ -83,7 +86,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         if (SelectedShotImages.Count == 1)
-            SelectedImage = SelectedShotImages[0].Bitmap;
+            SelectedImage = SelectedShotImages[0];
         else
             SelectedImage = null;
 
@@ -124,6 +127,41 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    private void SaveUpdatedCsv()
+    {
+        if (CsvData?.Table == null)
+        {
+            MessageBox.Show("Load TargetData.csv before saving.",
+                "No target data", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string fileName = "TargetData_updated.csv";
+        if (!string.IsNullOrWhiteSpace(SourceCsvPath))
+            fileName = Path.GetFileNameWithoutExtension(SourceCsvPath) + "_updated.csv";
+
+        if (!Directory.Exists(UpdatedCsvFolder))
+        {
+            MessageBox.Show($"The updated CSV folder was not found:\n{UpdatedCsvFolder}",
+                "Output folder not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string outputPath = Path.Combine(UpdatedCsvFolder, fileName);
+
+        try
+        {
+            _csvService.SaveTargetDataCopy(CsvData.Table, outputPath);
+            MessageBox.Show($"Updated CSV saved to:\n{outputPath}",
+                "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Could not save the updated CSV.\n\n{exception.Message}",
+                "Save failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void FilterRows()
     {
         if (CsvData == null || CsvData.Table == null)
@@ -147,18 +185,6 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CsvData));
-    }
-
-    public sealed class ShotImage
-    {
-        public ShotImage(string path, BitmapImage bitmap)
-        {
-            Path = path;
-            Bitmap = bitmap;
-        }
-
-        public string Path { get; }
-        public BitmapImage Bitmap { get; }
     }
 
 }

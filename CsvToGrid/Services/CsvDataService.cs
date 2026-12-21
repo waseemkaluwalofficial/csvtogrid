@@ -1,11 +1,15 @@
 using System.Data;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using Microsoft.VisualBasic.FileIO;
 
 namespace CsvToGrid.Services;
 
 public sealed class CsvDataService
 {
+    private const int SavedColumnCount = 15;
+
     public DataTable ReadTargetData(string filePath)
     {
         DataTable table = new DataTable();
@@ -71,5 +75,33 @@ public sealed class CsvDataService
         targetRow[targetY] = sourceRow[sourceY];
         error = string.Empty;
         return true;
+    }
+
+    public void SaveTargetDataCopy(DataTable table, string filePath)
+    {
+        using StreamWriter writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+        int columnCount = Math.Min(table.Columns.Count, SavedColumnCount);
+
+        foreach (DataRow row in table.Rows)
+        {
+            List<string> values = new List<string>();
+            for (int columnIndex = 0; columnIndex < columnCount; columnIndex++)
+            {
+                string value = Convert.ToString(row[columnIndex], CultureInfo.InvariantCulture) ?? string.Empty;
+                values.Add(EscapeCsvField(value));
+            }
+
+            writer.WriteLine(string.Join(",", values));
+        }
+    }
+
+    private static string EscapeCsvField(string value)
+    {
+        bool needsQuotes = value.Contains(',') || value.Contains('"') ||
+            value.Contains('\r') || value.Contains('\n');
+        if (!needsQuotes)
+            return value;
+
+        return $"\"{value.Replace("\"", "\"\"")}\"";
     }
 }
