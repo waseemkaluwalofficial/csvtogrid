@@ -6,7 +6,6 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using CsvToGrid.Commands;
-using CsvToGrid.Models;
 using CsvToGrid.Services;
 
 namespace CsvToGrid;
@@ -148,6 +147,18 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CsvData));
+    }
+
+    public sealed class ShotImage
+    {
+        public ShotImage(string path, BitmapImage bitmap)
+        {
+            Path = path;
+            Bitmap = bitmap;
+        }
+
+        public string Path { get; }
+        public BitmapImage Bitmap { get; }
     }
 
 }
