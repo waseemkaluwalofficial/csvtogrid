@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Data;
 using System.IO;
 using System.Windows;
@@ -12,7 +11,7 @@ using CsvToGrid.Services;
 
 namespace CsvToGrid;
 
-public sealed class MainViewModel : INotifyPropertyChanged
+public sealed class MainViewModel : ViewModelBase
 {
     private readonly CsvDataService _csvService = new CsvDataService();
     private readonly ImageService _imageService = new ImageService();
@@ -21,8 +20,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private DataRowView? _selectedRow;
     private string _filterText = string.Empty;
     private BitmapImage? _selectedImage;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public MainViewModel()
     {
@@ -153,18 +150,4 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CsvData));
     }
 
-    private bool SetProperty<T>(ref T field, T value, string propertyName)
-    {
-        if (EqualityComparer<T>.Default.Equals(field, value))
-            return false;
-
-        field = value;
-        OnPropertyChanged(propertyName);
-        return true;
-    }
-
-    private void OnPropertyChanged(string propertyName)
-    {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-    }
 }
