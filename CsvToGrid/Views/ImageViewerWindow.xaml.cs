@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using CsvToGrid;
+using CsvToGrid.Services;
 using Microsoft.Win32;
 using IOPath = System.IO.Path;
 
@@ -22,6 +23,7 @@ public partial class ImageViewerWindow : Window
     private const double ZoomChangeTolerance = 0.0001;
     private readonly ImageViewerViewModel _viewModel;
     private readonly DataTable _workingCsvData;
+    private readonly DataRow _mainWindowRow;
     private readonly string? _sourceCsvPath;
     private readonly string? _motorConversionError;
     private DataRow? _targetRow;
@@ -43,11 +45,12 @@ public partial class ImageViewerWindow : Window
     }
 
     public ImageViewerWindow(BitmapSource imageSource, string imagePath, DataTable csvData,
-        int targetRowIndex, string? sourceCsvPath)
+        int targetRowIndex, DataRow mainWindowRow, string? sourceCsvPath)
     {
         InitializeComponent();
         _sourceImage = imageSource;
         _workingCsvData = csvData.Copy();
+        _mainWindowRow = mainWindowRow;
         _sourceCsvPath = sourceCsvPath;
         if (targetRowIndex >= 0 && targetRowIndex < _workingCsvData.Rows.Count)
             _targetRow = _workingCsvData.Rows[targetRowIndex];
@@ -235,12 +238,25 @@ public partial class ImageViewerWindow : Window
             _targetRow, point.X, point.Y, out coordinateEdit, out coordinateError);
         if (!coordinatesUpdated)
         {
-            MessageBox.Show(this, coordinateError, "Point not saved", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, coordinateError, "Point not saved",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             e.Handled = true;
             return;
         }
         if (coordinateEdit == null)
             return;
+
+        bool coordinatesShared = CsvDataService.CopyCameraCoordinates(
+            _targetRow, _mainWindowRow, out string shareError);
+        if (!coordinatesShared)
+        {
+            _viewModel.RestoreCoordinates(coordinateEdit);
+            MessageBox.Show(this, shareError, "Coordinates not shared",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+            return;
+        }
+
         _coordinateEditUndoStack.Push(coordinateEdit);
 
         Canvas pointMarker = AddPointMarker(point.X, point.Y, coordinateId);
@@ -329,6 +345,7 @@ public partial class ImageViewerWindow : Window
         _viewModel.ClearCoordinatePreview();
 
         _viewModel.RestoreCoordinates(_coordinateEditUndoStack.Pop());
+        ShareCameraCoordinates();
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -423,7 +440,10 @@ public partial class ImageViewerWindow : Window
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         while (_coordinateEditUndoStack.Count > 0)
+        {
             _viewModel.RestoreCoordinates(_coordinateEditUndoStack.Pop());
+            ShareCameraCoordinates();
+        }
 
         RemoveCoordinatePreviewLabel();
         _undoStack.Clear();
@@ -433,6 +453,20 @@ public partial class ImageViewerWindow : Window
         DrawingCanvas.ReleaseMouseCapture();
         _viewModel.ActivatePanTool();
         FitImageToWindow();
+    }
+
+    private void ShareCameraCoordinates()
+    {
+        if (_targetRow == null)
+            return;
+
+        bool copied = CsvDataService.CopyCameraCoordinates(
+            _targetRow, _mainWindowRow, out string error);
+        if (!copied)
+        {
+            MessageBox.Show(this, error, "Coordinates not shared",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private TextBlock CreateCoordinateLabel(double x, double y, double offset = 4)

@@ -1,6 +1,5 @@
 using System.Data;
 using System.Globalization;
-using System.IO;
 using Microsoft.VisualBasic.FileIO;
 
 namespace CsvToGrid.Services;
@@ -9,24 +8,38 @@ public sealed class CsvDataService
 {
     public DataTable ReadTargetData(string filePath)
     {
-        return ReadHeaderCsv(filePath);
-    }
+        DataTable table = new DataTable();
+        using TextFieldParser parser = new TextFieldParser(filePath);
+        parser.TextFieldType = FieldType.Delimited;
+        parser.SetDelimiters(",");
+        parser.HasFieldsEnclosedInQuotes = true;
 
-    public DataTable ReadTargetDefinition(string filePath)
-    {
-        return ReadSchemaCsv(filePath, CsvSchemas.InspectionTarget);
-    }
+        if (parser.EndOfData)
+            return table;
 
-    public DataTable ReadResult(string filePath)
-    {
-        return ReadSchemaCsv(filePath, CsvSchemas.Result);
+        string[] headers = parser.ReadFields() ?? Array.Empty<string>();
+        foreach (string header in headers)
+            table.Columns.Add(header.Trim(), typeof(string));
+
+        while (!parser.EndOfData)
+        {
+            string[] values = parser.ReadFields() ?? Array.Empty<string>();
+            DataRow row = table.NewRow();
+            int valueCount = Math.Min(values.Length, table.Columns.Count);
+            for (int index = 0; index < valueCount; index++)
+                row[index] = values[index];
+
+            table.Rows.Add(row);
+        }
+
+        return table;
     }
 
     public static DataColumn? FindColumn(DataTable table, string name)
     {
         foreach (DataColumn column in table.Columns)
         {
-            if (SameText(column.ColumnName, name))
+            if (string.Equals(column.ColumnName.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
                 return column;
         }
 
@@ -42,112 +55,21 @@ public sealed class CsvDataService
         return text.Trim();
     }
 
-    public static bool SameText(string? left, string? right)
+    public static bool CopyCameraCoordinates(DataRow sourceRow, DataRow targetRow, out string error)
     {
-        string leftText = left ?? string.Empty;
-        string rightText = right ?? string.Empty;
-        return string.Equals(leftText.Trim(), rightText.Trim(), StringComparison.OrdinalIgnoreCase);
+        DataColumn? sourceX = FindColumn(sourceRow.Table, "X Camera");
+        DataColumn? sourceY = FindColumn(sourceRow.Table, "Y Camera");
+        DataColumn? targetX = FindColumn(targetRow.Table, "X Camera");
+        DataColumn? targetY = FindColumn(targetRow.Table, "Y Camera");
+        if (sourceX == null || sourceY == null || targetX == null || targetY == null)
+        {
+            error = "Both CSV rows must contain X Camera and Y Camera columns.";
+            return false;
+        }
+
+        targetRow[targetX] = sourceRow[sourceX];
+        targetRow[targetY] = sourceRow[sourceY];
+        error = string.Empty;
+        return true;
     }
-
-    public string? FindDataFile(string folderPath, string baseName, bool includePluralName = false)
-    {
-        List<string> fileNames = new List<string>();
-        fileNames.Add(baseName);
-        if (includePluralName && baseName.StartsWith("Result ", StringComparison.OrdinalIgnoreCase))
-        {
-            string resultNumber = baseName.Substring("Result".Length);
-            fileNames.Add("Results" + resultNumber);
-        }
-
-        foreach (string fileName in fileNames)
-        {
-            string path = Path.Combine(folderPath, fileName + ".csv");
-            if (File.Exists(path))
-                return path;
-        }
-
-        return null;
-    }
-
-    private static DataTable ReadSchemaCsv(string filePath, string[] columnNames)
-    {
-        DataTable table = new DataTable();
-        foreach (string columnName in columnNames)
-        {
-            table.Columns.Add(columnName, typeof(string));
-        }
-
-        using (TextFieldParser parser = new TextFieldParser(filePath))
-        {
-            parser.TextFieldType = FieldType.Delimited;
-            parser.SetDelimiters(",");
-
-            while (!parser.EndOfData)
-            {
-                string[] fields = parser.ReadFields() ?? Array.Empty<string>();
-                AddRow(table, fields);
-            }
-        }
-
-        return table;
-    }
-
-    private static DataTable ReadHeaderCsv(string filePath)
-    {
-        DataTable table = new DataTable();
-        using (TextFieldParser parser = new TextFieldParser(filePath))
-        {
-            parser.TextFieldType = FieldType.Delimited;
-            parser.SetDelimiters(",");
-            parser.HasFieldsEnclosedInQuotes = true;
-
-            if (parser.EndOfData)
-                return table;
-
-            string[] headers = parser.ReadFields() ?? Array.Empty<string>();
-            foreach (string header in headers)
-            {
-                table.Columns.Add(header.Trim(), typeof(string));
-            }
-
-            while (!parser.EndOfData)
-            {
-                string[] fields = parser.ReadFields() ?? Array.Empty<string>();
-                AddRow(table, fields);
-            }
-        }
-
-        return table;
-    }
-
-    private static void AddRow(DataTable table, string[] values)
-    {
-        DataRow row = table.NewRow();
-        int valueCount = values.Length;
-        if (table.Columns.Count < valueCount)
-            valueCount = table.Columns.Count;
-
-        for (int index = 0; index < valueCount; index++)
-        {
-            row[index] = values[index];
-        }
-
-        table.Rows.Add(row);
-    }
-
-}
-
-public static class CsvSchemas
-{
-    public static readonly string[] InspectionTarget =
-    {
-        "varity", "WID_U", "WKId_L", "Specific No", "InspectionTarget",
-        "Shotid", "CoordId", "Shotid_2", "CoordId_2", "Shotid_3", "CoordId_3"
-    };
-
-    public static readonly string[] Result =
-    {
-        "Year", "Month", "Day", "Hour", "Min", "Sec", "varity", "WID_U",
-        "WKId_L", "Specific No", "InspectionTarget", "Logic", "Result", "Standard"
-    };
 }

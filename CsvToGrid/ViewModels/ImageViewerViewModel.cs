@@ -49,7 +49,6 @@ public sealed class ImageViewerViewModel : ViewModelBase
     private const double ZoomChangeTolerance = 0.0001;
     public const double ImageDpi = 96;
     private const int SavedColumnCount = 15;
-    private const double MotorToleranceMm = 0.5;
 
     private AnnotationTool _activeTool = AnnotationTool.Pan;
     private double _zoom = 1;
@@ -279,17 +278,6 @@ public sealed class ImageViewerViewModel : ViewModelBase
         double expectedMotorX = PixelToMillimeters(cameraX);
         double expectedMotorY = PixelToMillimeters(cameraY);
         bool motorValuesAreZero = motorX == 0 && motorY == 0;
-        if (!motorValuesAreZero &&
-            (Math.Abs(expectedMotorX - motorX) > MotorToleranceMm ||
-             Math.Abs(expectedMotorY - motorY) > MotorToleranceMm))
-        {
-            snapshot = null;
-            error = $"Clicked position does not match the row's motor position within {MotorToleranceMm:0.0} mm. " +
-                $"Expected X/Y: {expectedMotorX:0.###}, {expectedMotorY:0.###} mm. " +
-                $"CSV X/Y: {motorX:0.###}, {motorY:0.###} mm.";
-            return false;
-        }
-
         snapshot = new CoordinateEditSnapshot(row, row[cameraXColumn], row[cameraYColumn],
             row[motorXColumn], row[motorYColumn]);
         row[cameraXColumn] = cameraX.ToString("0.##", CultureInfo.InvariantCulture);

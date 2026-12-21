@@ -9,12 +9,7 @@
             <ColumnDefinition Width="2*" />
             <ColumnDefinition Width="3*" />
         </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="3*" />
-            <RowDefinition Height="2*" />
-        </Grid.RowDefinitions>
-
-        <Border Grid.Row="0" Grid.Column="0" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="5">
+        <Border Grid.Column="0" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="5">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -61,7 +56,7 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="0" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="10">
+        <Border Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="10">
             <Grid>
                 <Grid.Resources>
                     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
@@ -86,69 +81,5 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="1" Grid.Column="0" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="5">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-                    <RadioButton Content="Target 1" GroupName="TargetSelection" Tag="Target 1"
-                                 IsChecked="True" Checked="TargetRadioButton_Checked" Margin="0,0,12,0" />
-                    <RadioButton Content="Target 2" GroupName="TargetSelection" Tag="Target 2"
-                                 Checked="TargetRadioButton_Checked" Margin="0,0,8,0" />
-                    <Button Content="Select All" Command="{Binding Targets.SelectAllCommand}"
-                            Padding="8,5" Margin="4,0,0,0" />
-                    <Button Content="Deselect All" Command="{Binding Targets.DeselectAllCommand}" Padding="8,5" />
-                </StackPanel>
-
-                <DataGrid Grid.Row="1" ItemsSource="{Binding Targets.TargetChoices}"
-                          AutoGenerateColumns="False" CanUserAddRows="False"
-                          SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False">
-                    <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Select" Width="70">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              Checked="GChecked" Unchecked="GUnchecked"
-                                              HorizontalAlignment="Center" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="InspectionTarget" Binding="{Binding InspectionTarget}"
-                                            IsReadOnly="True" Width="*" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Grid>
-        </Border>
-
-        <Border Grid.Row="1" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Margin="5" Padding="10">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-                    <TextBlock Text="Results" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,15,0" />
-                    <Label Content="{Binding Results.ResultsLabel}" VerticalAlignment="Center"
-                           FontWeight="Bold" Margin="0,0,12,0" />
-                    <Button Content="Calculate" Padding="15,5" />
-                </StackPanel>
-                <DataGrid Grid.Row="1" ItemsSource="{Binding Results.CsvData}"
-                          AutoGenerateColumns="False" CanUserAddRows="False"
-                          SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Variety" Binding="{Binding [varity]}" />
-                        <DataGridTextColumn Header="WID_U" Binding="{Binding [WID_U]}" />
-                        <DataGridTextColumn Header="WKId_L" Binding="{Binding [WKId_L]}" />
-                        <DataGridTextColumn Header="Specific No" Binding="{Binding [Specific No]}" />
-                        <DataGridTextColumn Header="InspectionTarget" Binding="{Binding [InspectionTarget]}" />
-                        <DataGridTextColumn Header="Logic" Binding="{Binding [Logic]}" />
-                        <DataGridTextColumn Header="Result" Binding="{Binding [Result]}" />
-                        <DataGridTextColumn Header="Standard" Binding="{Binding [Standard]}" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Grid>
-        </Border>
     </Grid>
 </Window>

@@ -7,11 +7,4 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Content Include="Images\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Remove="merge files\**\*.cs" />
-    <Page Remove="merge files\**\*.xaml" />
-  </ItemGroup>
-
 </Project>

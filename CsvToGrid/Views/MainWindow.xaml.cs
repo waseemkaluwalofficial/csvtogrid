@@ -80,42 +80,6 @@ public partial class MainWindow : Window
         data.Sort = $"[{columnName}] {sortDirection}";
     }
 
-    private void TargetRadioButton_Checked(object sender, RoutedEventArgs e)
-    {
-        MainViewModel? viewModel = DataContext as MainViewModel;
-        RadioButton? button = sender as RadioButton;
-        if (viewModel == null || button == null)
-            return;
-
-        string targetName = string.Empty;
-        if (button.Tag != null)
-            targetName = button.Tag.ToString() ?? string.Empty;
-
-        viewModel.SelectTarget(targetName);
-    }
-
-    private void GChecked(object sender, RoutedEventArgs e)
-    {
-        HandleTargetChoiceChanged(sender);
-    }
-
-    private void GUnchecked(object sender, RoutedEventArgs e)
-    {
-        HandleTargetChoiceChanged(sender);
-    }
-
-    private void HandleTargetChoiceChanged(object sender)
-    {
-        MainViewModel? viewModel = DataContext as MainViewModel;
-        CheckBox? checkBox = sender as CheckBox;
-        if (viewModel == null || checkBox == null)
-            return;
-
-        TargetChoice? choice = checkBox.DataContext as TargetChoice;
-        if (choice != null)
-            viewModel.Targets.TargetChoiceChanged(choice);
-    }
-
     private void OpenImageViewer(object sender, MouseButtonEventArgs e)
     {
         MainViewModel? viewModel = DataContext as MainViewModel;
@@ -143,7 +107,7 @@ public partial class MainWindow : Window
             return;
 
         ImageViewerWindow viewer = new ImageViewerWindow(image.Bitmap, image.Path,
-            csvData, targetRowIndex, viewModel.TargetData.SourceCsvPath);
+            csvData, targetRowIndex, selectedRow.Row, viewModel.TargetData.SourceCsvPath);
         viewer.Owner = this;
         viewer.Show();
     }
