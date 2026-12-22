@@ -59,20 +59,27 @@ public sealed class CsvDataService
         return text.Trim();
     }
 
-    public static bool CopyCameraCoordinates(DataRow sourceRow, DataRow targetRow, out string error)
+    public static bool CopyUpdatedCoordinates(DataRow sourceRow, DataRow targetRow, out string error)
     {
-        DataColumn? sourceX = FindColumn(sourceRow.Table, "X Camera");
-        DataColumn? sourceY = FindColumn(sourceRow.Table, "Y Camera");
-        DataColumn? targetX = FindColumn(targetRow.Table, "X Camera");
-        DataColumn? targetY = FindColumn(targetRow.Table, "Y Camera");
-        if (sourceX == null || sourceY == null || targetX == null || targetY == null)
+        DataColumn? sourceXPixel = FindColumn(sourceRow.Table, "Xpixel");
+        DataColumn? sourceYPixel = FindColumn(sourceRow.Table, "YPixel");
+        DataColumn? sourceXmm = FindColumn(sourceRow.Table, "Xmm");
+        DataColumn? sourceYmm = FindColumn(sourceRow.Table, "Ymm");
+        DataColumn? targetXPixel = FindColumn(targetRow.Table, "Xpixel");
+        DataColumn? targetYPixel = FindColumn(targetRow.Table, "YPixel");
+        DataColumn? targetXmm = FindColumn(targetRow.Table, "Xmm");
+        DataColumn? targetYmm = FindColumn(targetRow.Table, "Ymm");
+        if (sourceXPixel == null || sourceYPixel == null || sourceXmm == null || sourceYmm == null ||
+            targetXPixel == null || targetYPixel == null || targetXmm == null || targetYmm == null)
         {
-            error = "Both CSV rows must contain X Camera and Y Camera columns.";
+            error = "Both CSV rows must contain Xpixel, YPixel, Xmm, and Ymm columns.";
             return false;
         }
 
-        targetRow[targetX] = sourceRow[sourceX];
-        targetRow[targetY] = sourceRow[sourceY];
+        targetRow[targetXPixel] = sourceRow[sourceXPixel];
+        targetRow[targetYPixel] = sourceRow[sourceYPixel];
+        targetRow[targetXmm] = sourceRow[sourceXmm];
+        targetRow[targetYmm] = sourceRow[sourceYmm];
         error = string.Empty;
         return true;
     }

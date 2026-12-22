@@ -17,7 +17,7 @@ public sealed class ImageService
     public List<string> FindRowImages(string folderPath, DataRow row)
     {
         List<string> matchingImages = new List<string>();
-        DataColumn? shotColumn = CsvDataService.FindColumn(row.Table, "Shot Number");
+        DataColumn? shotColumn = CsvDataService.FindColumn(row.Table, "ShotNo");
         if (shotColumn == null)
             return matchingImages;
 

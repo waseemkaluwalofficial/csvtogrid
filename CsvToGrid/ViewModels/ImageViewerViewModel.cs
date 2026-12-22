@@ -45,7 +45,8 @@ public sealed class ImageViewerViewModel : ViewModelBase
     private const double MaximumZoom = 8;
     private const double ZoomStep = 1.25;
     private const double ZoomChangeTolerance = 0.0001;
-    public const double ImageDpi = 96;
+    private const double HorizontalFieldOfViewMm = 42.5;
+    private const double VerticalFieldOfViewMm = 34.0;
 
     private AnnotationTool _activeTool = AnnotationTool.Pan;
     private double _zoom = 1;
@@ -69,9 +70,10 @@ public sealed class ImageViewerViewModel : ViewModelBase
 
             string x = _coordinatePreviewX.Value.ToString("0.##", CultureInfo.InvariantCulture);
             string y = _coordinatePreviewY.Value.ToString("0.##", CultureInfo.InvariantCulture);
-            return $"X={x}, Y={y}";
+            return $"Xpixel: {x}    YPixel: {y}";
         }
     }
+
     public ICommand SelectPointToolCommand { get; }
     public ICommand SelectPanToolCommand { get; }
     public ICommand ZoomInCommand { get; }
@@ -150,16 +152,6 @@ public sealed class ImageViewerViewModel : ViewModelBase
         ActiveTool = AnnotationTool.Pan;
     }
 
-    private void ZoomIn()
-    {
-        Zoom = Math.Min(MaximumZoom, Zoom * ZoomStep);
-    }
-
-    private void ZoomOut()
-    {
-        Zoom = Math.Max(MinimumZoom, Zoom / ZoomStep);
-    }
-
     public void SetCoordinatePreview(double x, double y)
     {
         _coordinatePreviewX = x;
@@ -172,6 +164,16 @@ public sealed class ImageViewerViewModel : ViewModelBase
         _coordinatePreviewX = null;
         _coordinatePreviewY = null;
         OnPropertyChanged(nameof(PointSummary));
+    }
+
+    private void ZoomIn()
+    {
+        Zoom = Math.Min(MaximumZoom, Zoom * ZoomStep);
+    }
+
+    private void ZoomOut()
+    {
+        Zoom = Math.Max(MinimumZoom, Zoom / ZoomStep);
     }
 
     public static DataColumn? FindColumn(DataTable table, string columnName)
@@ -195,93 +197,37 @@ public sealed class ImageViewerViewModel : ViewModelBase
         return text.Trim();
     }
 
-    public bool ConvertMotorValuesToMillimeters(DataTable table, out string error)
-    {
-        DataColumn? motorXColumn = FindMotorColumn(table, "X");
-        DataColumn? motorYColumn = FindMotorColumn(table, "Y");
-        if (motorXColumn == null || motorYColumn == null)
-        {
-            error = "TargetData.csv must contain X Motor and Y Motor columns.";
-            return false;
-        }
-
-        bool motorXAlreadyMillimeters = IsMillimeterColumn(motorXColumn);
-        bool motorYAlreadyMillimeters = IsMillimeterColumn(motorYColumn);
-        foreach (DataRow row in table.Rows)
-        {
-            string motorXText = Text(row[motorXColumn]);
-            string motorYText = Text(row[motorYColumn]);
-            bool hasMotorX = string.IsNullOrWhiteSpace(motorXText) ||
-                double.TryParse(motorXText, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
-            bool hasMotorY = string.IsNullOrWhiteSpace(motorYText) ||
-                double.TryParse(motorYText, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
-
-            if (!hasMotorX || !hasMotorY)
-            {
-                error = "Motor X/Y values must be numeric pixels or empty before conversion.";
-                return false;
-            }
-        }
-
-        foreach (DataRow row in table.Rows)
-        {
-            string motorXText = Text(row[motorXColumn]);
-            string motorYText = Text(row[motorYColumn]);
-            if (!motorXAlreadyMillimeters && !string.IsNullOrWhiteSpace(motorXText) &&
-                double.TryParse(motorXText, NumberStyles.Float, CultureInfo.InvariantCulture, out double motorX))
-                row[motorXColumn] = PixelToMillimeters(motorX).ToString("0.#########", CultureInfo.InvariantCulture);
-
-            if (!motorYAlreadyMillimeters && !string.IsNullOrWhiteSpace(motorYText) &&
-                double.TryParse(motorYText, NumberStyles.Float, CultureInfo.InvariantCulture, out double motorY))
-                row[motorYColumn] = PixelToMillimeters(motorY).ToString("0.#########", CultureInfo.InvariantCulture);
-        }
-
-        if (!motorXAlreadyMillimeters)
-            motorXColumn.ColumnName = "X Motor (mm)";
-        if (!motorYAlreadyMillimeters)
-            motorYColumn.ColumnName = "Y Motor (mm)";
-
-        error = string.Empty;
-        return true;
-    }
-
-    public bool TryUpdateCoordinates(DataRow row, double cameraX, double cameraY,
+    public bool TryUpdateCoordinates(DataRow row, double xPixel, double yPixel,
+        double imageWidthPixels, double imageHeightPixels,
         out CoordinateEditSnapshot? snapshot, out string error)
     {
-        DataColumn? cameraXColumn = FindColumn(row.Table, "X Camera");
-        DataColumn? cameraYColumn = FindColumn(row.Table, "Y Camera");
-        DataColumn? motorXColumn = FindMotorColumn(row.Table, "X");
-        DataColumn? motorYColumn = FindMotorColumn(row.Table, "Y");
-        if (cameraXColumn == null || cameraYColumn == null || motorXColumn == null || motorYColumn == null)
+        DataColumn? xPixelColumn = FindColumn(row.Table, "Xpixel");
+        DataColumn? yPixelColumn = FindColumn(row.Table, "YPixel");
+        DataColumn? xMillimeterColumn = FindMillimeterColumn(row.Table, "X");
+        DataColumn? yMillimeterColumn = FindMillimeterColumn(row.Table, "Y");
+        if (xPixelColumn == null || yPixelColumn == null ||
+            xMillimeterColumn == null || yMillimeterColumn == null)
         {
             snapshot = null;
-            error = "TargetData.csv must contain Camera X/Y and Motor X/Y columns.";
+            error = "TargetData.csv must contain Xpixel, YPixel, Xmm, and Ymm columns.";
             return false;
         }
 
-        bool hasMotorX = double.TryParse(Text(row[motorXColumn]), NumberStyles.Float,
-            CultureInfo.InvariantCulture, out double motorX);
-        bool hasMotorY = double.TryParse(Text(row[motorYColumn]), NumberStyles.Float,
-            CultureInfo.InvariantCulture, out double motorY);
-        if (!hasMotorX || !hasMotorY)
+        if (imageWidthPixels <= 0 || imageHeightPixels <= 0)
         {
             snapshot = null;
-            error = "The selected row must contain numeric X Motor and Y Motor values in mm.";
+            error = "The image dimensions are invalid.";
             return false;
         }
 
-        double expectedMotorX = PixelToMillimeters(cameraX);
-        double expectedMotorY = PixelToMillimeters(cameraY);
-        bool motorValuesAreZero = motorX == 0 && motorY == 0;
-        snapshot = new CoordinateEditSnapshot(row, row[cameraXColumn], row[cameraYColumn],
-            row[motorXColumn], row[motorYColumn]);
-        row[cameraXColumn] = cameraX.ToString("0.##", CultureInfo.InvariantCulture);
-        row[cameraYColumn] = cameraY.ToString("0.##", CultureInfo.InvariantCulture);
-        if (motorValuesAreZero)
-        {
-            row[motorXColumn] = expectedMotorX.ToString("0.#########", CultureInfo.InvariantCulture);
-            row[motorYColumn] = expectedMotorY.ToString("0.#########", CultureInfo.InvariantCulture);
-        }
+        snapshot = new CoordinateEditSnapshot(row, row[xPixelColumn], row[yPixelColumn],
+            row[xMillimeterColumn], row[yMillimeterColumn]);
+        row[xPixelColumn] = xPixel.ToString("0.##", CultureInfo.InvariantCulture);
+        row[yPixelColumn] = yPixel.ToString("0.##", CultureInfo.InvariantCulture);
+        double xMillimeters = PixelToMillimeters(xPixel, imageWidthPixels, HorizontalFieldOfViewMm);
+        double yMillimeters = PixelToMillimeters(yPixel, imageHeightPixels, VerticalFieldOfViewMm);
+        row[xMillimeterColumn] = xMillimeters.ToString("0.#########", CultureInfo.InvariantCulture);
+        row[yMillimeterColumn] = yMillimeters.ToString("0.#########", CultureInfo.InvariantCulture);
 
         error = string.Empty;
         return true;
@@ -289,38 +235,28 @@ public sealed class ImageViewerViewModel : ViewModelBase
 
     public void RestoreCoordinates(CoordinateEditSnapshot snapshot)
     {
-        DataColumn? cameraXColumn = FindColumn(snapshot.Row.Table, "X Camera");
-        DataColumn? cameraYColumn = FindColumn(snapshot.Row.Table, "Y Camera");
-        DataColumn? motorXColumn = FindMotorColumn(snapshot.Row.Table, "X");
-        DataColumn? motorYColumn = FindMotorColumn(snapshot.Row.Table, "Y");
-        if (cameraXColumn != null)
-            snapshot.Row[cameraXColumn] = snapshot.PreviousX;
-        if (cameraYColumn != null)
-            snapshot.Row[cameraYColumn] = snapshot.PreviousY;
-        if (motorXColumn != null)
-            snapshot.Row[motorXColumn] = snapshot.PreviousMotorX;
-        if (motorYColumn != null)
-            snapshot.Row[motorYColumn] = snapshot.PreviousMotorY;
+        DataColumn? xPixelColumn = FindColumn(snapshot.Row.Table, "Xpixel");
+        DataColumn? yPixelColumn = FindColumn(snapshot.Row.Table, "YPixel");
+        DataColumn? xMillimeterColumn = FindMillimeterColumn(snapshot.Row.Table, "X");
+        DataColumn? yMillimeterColumn = FindMillimeterColumn(snapshot.Row.Table, "Y");
+        if (xPixelColumn != null)
+            snapshot.Row[xPixelColumn] = snapshot.PreviousX;
+        if (yPixelColumn != null)
+            snapshot.Row[yPixelColumn] = snapshot.PreviousY;
+        if (xMillimeterColumn != null)
+            snapshot.Row[xMillimeterColumn] = snapshot.PreviousXmm;
+        if (yMillimeterColumn != null)
+            snapshot.Row[yMillimeterColumn] = snapshot.PreviousYmm;
     }
 
-    private static DataColumn? FindMotorColumn(DataTable table, string axis)
+    private static DataColumn? FindMillimeterColumn(DataTable table, string axis)
     {
-        DataColumn? millimeterColumn = FindColumn(table, axis + " Motor (mm)");
-        if (millimeterColumn != null)
-            return millimeterColumn;
-
-        return FindColumn(table, axis + " Motor");
+        return FindColumn(table, axis + "mm");
     }
 
-    private static bool IsMillimeterColumn(DataColumn column)
+    private static double PixelToMillimeters(double pixels, double imagePixels, double fieldOfViewMm)
     {
-        return string.Equals(column.ColumnName.Trim(), "X Motor (mm)", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(column.ColumnName.Trim(), "Y Motor (mm)", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static double PixelToMillimeters(double pixels)
-    {
-        return pixels * 25.4 / ImageDpi;
+        return pixels / imagePixels * fieldOfViewMm;
     }
 
 }
@@ -328,26 +264,26 @@ public sealed class ImageViewerViewModel : ViewModelBase
 public sealed class CoordinateEditSnapshot
 {
     public CoordinateEditSnapshot(DataRow row, object previousX, object previousY,
-        object previousMotorX, object previousMotorY)
+        object previousXmm, object previousYmm)
     {
         Row = row;
         PreviousX = previousX;
         PreviousY = previousY;
-        PreviousMotorX = previousMotorX;
-        PreviousMotorY = previousMotorY;
+        PreviousXmm = previousXmm;
+        PreviousYmm = previousYmm;
     }
 
     public DataRow Row { get; }
     public object PreviousX { get; }
     public object PreviousY { get; }
-    public object PreviousMotorX { get; }
-    public object PreviousMotorY { get; }
+    public object PreviousXmm { get; }
+    public object PreviousYmm { get; }
 }
 
 public sealed class ImageSaveService
 {
     public void SaveAnnotatedImage(BitmapSource sourceImage, double x, double y,
-        string coordinateId, string filePath)
+        string coordId, string filePath)
     {
         int imageWidth = sourceImage.PixelWidth;
         int imageHeight = sourceImage.PixelHeight;
@@ -357,6 +293,9 @@ public sealed class ImageSaveService
         DrawingVisual annotatedImage = new DrawingVisual();
         using (DrawingContext drawingContext = annotatedImage.RenderOpen())
         {
+            double scaleX = sourceImage.Width / imageWidth;
+            double scaleY = sourceImage.Height / imageHeight;
+            drawingContext.PushTransform(new ScaleTransform(scaleX, scaleY));
             drawingContext.DrawImage(sourceImage, new Rect(0, 0, imageWidth, imageHeight));
 
             Pen crossPen = new Pen(Brushes.Red, 2);
@@ -364,18 +303,19 @@ public sealed class ImageSaveService
             drawingContext.DrawLine(crossPen, new Point(x, y - 9), new Point(x, y + 9));
 
             FormattedText label = new FormattedText(
-                $"ID {coordinateId}", CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12,
-                Brushes.White, 1.0);
-            Rect labelBackground = new Rect(x + 15, y - 9, label.Width + 6, label.Height + 6);
-            Brush background = new SolidColorBrush(Color.FromArgb(210, 0, 0, 0));
-            drawingContext.DrawRectangle(background, null, labelBackground);
-            drawingContext.DrawText(label, new Point(x + 18, y - 6));
+                coordId, CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), 18,
+                Brushes.Yellow, 1.0);
+            Point labelPosition = new Point(x + 20, y - 9);
+            Geometry labelGeometry = label.BuildGeometry(labelPosition);
+            drawingContext.DrawGeometry(null, new Pen(Brushes.Black, 2), labelGeometry);
+            drawingContext.DrawGeometry(Brushes.Yellow, null, labelGeometry);
+            drawingContext.Pop();
         }
 
         RenderTargetBitmap fullImage = new RenderTargetBitmap(
-            imageWidth, imageHeight, ImageViewerViewModel.ImageDpi,
-            ImageViewerViewModel.ImageDpi, PixelFormats.Pbgra32);
+            imageWidth, imageHeight, sourceImage.DpiX,
+            sourceImage.DpiY, PixelFormats.Pbgra32);
         fullImage.Render(annotatedImage);
         SavePng(fullImage, filePath);
     }

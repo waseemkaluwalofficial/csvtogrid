@@ -1,4 +1,4 @@
-Year,Month,Day,Hour,Minute,Second,Work ID Upper,Work ID Lower,Variety,Shot Number,Coordinate ID,X Camera ,Y Camera,X Motor (mm),Y Motor (mm),Extra1,Extra 2,Extra 3,Extra 4
+Year,Month,Day,Hour,Minute,Second,Work ID Upper,Work ID Lower,Variety,ShotNo,CoordId, Xpixel, YPixel,Xmm,Ymm,Extra1,Extra 2,Extra 3,Extra 4
 26,11,25,5,44,52,23456,23456,hondacsv,1,1,233.86,314.43,61.87545833,83.1929375,11,22,33,44
 26,11,25,5,44,54,23456,23456,hondacsv,1,2,0,0,207.8778333,83.1929375,12,23,34,45
 26,11,25,5,44,54,23456,23456,hondacsv,2,1,230.51,704.61,60.98910417,186.4280625,,,,

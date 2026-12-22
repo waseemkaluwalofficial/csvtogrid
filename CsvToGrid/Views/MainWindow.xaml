@@ -49,10 +49,12 @@
                           SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="True"
                           CanUserAddRows="False">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Shot Number" Binding="{Binding [Shot Number]}" />
-                        <DataGridTextColumn Header="Coordinate ID" Binding="{Binding [Coordinate ID]}" />
-                        <DataGridTextColumn Header="X Camera" Binding="{Binding [X Camera]}" />
-                        <DataGridTextColumn Header="Y Camera" Binding="{Binding [Y Camera]}" />
+                        <DataGridTextColumn Header="ShotNo" Binding="{Binding [ShotNo]}" />
+                        <DataGridTextColumn Header="CoordId" Binding="{Binding [CoordId]}" />
+                        <DataGridTextColumn Header="Xpixel" Binding="{Binding [Xpixel]}" />
+                        <DataGridTextColumn Header="YPixel" Binding="{Binding [YPixel]}" />
+                        <DataGridTextColumn Header="Xmm" Binding="{Binding [Xmm]}" />
+                        <DataGridTextColumn Header="Ymm" Binding="{Binding [Ymm]}" />
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>
